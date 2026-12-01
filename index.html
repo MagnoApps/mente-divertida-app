@@ -2,44 +2,267 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<title>Teste de gravação — Personagens</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ficha de Personagens — Mente Divertida TDAH</title>
 <script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@2.38.3/lib/msal-browser.min.js"></script>
+<style>
+:root {
+  --paper: #eef3ec;
+  --card: #ffffff;
+  --ink: #1d3a3a;
+  --muted: #5d7170;
+  --line: #d3ddd5;
+  --accent: #d9583c;
+  --accent-ink: #ffffff;
+  --soft: #e2ece4;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #13201f;
+    --card: #1b2b2a;
+    --ink: #e4efe9;
+    --muted: #9db3ae;
+    --line: #2f4543;
+    --accent: #f08a6e;
+    --accent-ink: #1a1210;
+    --soft: #223433;
+    color-scheme: dark;
+  }
+}
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 14px/1.5 "Inter", system-ui, sans-serif;
+  padding: 20px max(16px, env(safe-area-inset-left, 0px)) 20px max(16px, env(safe-area-inset-right, 0px));
+}
+h1, h2 { font-family: "Bricolage Grotesque", "Inter", system-ui, sans-serif; margin: 0; }
+h1 { font-size: 26px; letter-spacing: -0.02em; }
+h2 { font-size: 16px; letter-spacing: -0.01em; }
+.wrap { max-width: 1180px; margin: 0 auto; }
+
+/* Barra superior */
+.topbar {
+  display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
+  background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+  padding: 14px 18px; margin-bottom: 18px;
+}
+.topbar .who { color: var(--muted); font-size: 13px; }
+.topbar .who strong { color: var(--ink); }
+
+/* Layout principal */
+.grid { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 18px; align-items: start; }
+@media (max-width: 900px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+
+.panel { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px; min-width: 0; }
+.panel > h2 { margin-bottom: 14px; }
+.section { border-top: 1px solid var(--line); margin-top: 18px; padding-top: 16px; }
+.field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; min-width: 0; }
+.field label { font-weight: 600; font-size: 13px; }
+.field .hint { color: var(--muted); font-size: 12px; }
+input, textarea, select {
+  font: inherit; color: var(--ink); background: var(--paper);
+  border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px;
+  width: 100%; box-sizing: border-box;
+}
+textarea { min-height: 70px; resize: vertical; }
+input:focus-visible, textarea:focus-visible, select:focus-visible, button:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px;
+}
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 420px) { .row2 { grid-template-columns: 1fr; } }
+
+button {
+  font: inherit; font-weight: 600; cursor: pointer; border-radius: 10px;
+  padding: 9px 14px; border: 1px solid var(--line); background: var(--card); color: var(--ink);
+}
+button.primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+button:disabled { opacity: .5; cursor: not-allowed; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+
+/* Lista lateral */
+.list-box { max-height: 70vh; overflow-y: auto; margin-top: 10px; }
+.pitem {
+  display: block; width: 100%; text-align: left; padding: 10px 12px; margin-bottom: 6px;
+  border-radius: 10px; border: 1px solid var(--line); background: var(--paper); cursor: pointer;
+}
+.pitem:hover { filter: brightness(.97); }
+.pitem.active { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: var(--card); }
+.pitem .nm { font-weight: 700; display: block; }
+.pitem .st { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+
+/* Chips de tom */
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { position: relative; display: inline-flex; }
+.chip input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.chip span {
+  display: inline-flex; padding: 7px 12px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--paper); cursor: pointer; font-size: 13px;
+}
+.chip input:checked + span { background: var(--accent); color: var(--accent-ink); border-color: transparent; font-weight: 600; }
+
+.status-msg { color: var(--muted); font-size: 12px; min-height: 1.2em; margin-top: 10px; }
+.status-msg.err { color: #b3261e; }
+.status-msg.ok { color: #1b6b3a; }
+</style>
 </head>
-<body style="font-family:system-ui;padding:40px;max-width:760px">
-<h2>Teste de gravação — lista Personagens</h2>
+<body>
 
-<button id="login" style="padding:10px 18px;font-size:15px">Entrar com Microsoft</button>
-<button id="gravar" style="padding:10px 18px;font-size:15px;margin-left:8px">Criar item de teste</button>
-<button id="sair" style="padding:10px 18px;font-size:15px;margin-left:8px">Sair</button>
-<button id="diag" style="padding:10px 18px;font-size:15px;margin-left:8px">Diagnóstico</button>
+<div class="wrap">
 
-<pre id="out" style="background:#f4f4f4;padding:16px;margin-top:20px;white-space:pre-wrap"></pre>
+  <div class="topbar">
+    <div>
+      <h1>Ficha de Personagens</h1>
+      <div class="who" id="who">Não conectado</div>
+    </div>
+    <div class="actions" style="margin:0">
+      <button id="loginBtn" class="primary">Entrar com Microsoft</button>
+      <button id="logoutBtn" hidden>Sair</button>
+    </div>
+  </div>
+
+  <div class="grid">
+
+    <!-- LISTA LATERAL -->
+    <section class="panel">
+      <h2>Personagens</h2>
+      <input id="busca" placeholder="Buscar por nome..." style="margin-bottom:8px">
+      <div class="actions">
+        <button id="novoBtn" class="primary" style="flex:1">Novo</button>
+        <button id="recarregarBtn">Recarregar</button>
+      </div>
+      <div class="list-box" id="lista">
+        <div class="hint" style="color:var(--muted);font-size:12px">Entre com a conta Microsoft para carregar.</div>
+      </div>
+    </section>
+
+    <!-- FORMULÁRIO -->
+    <section class="panel">
+      <h2 id="formTitle">Dados do personagem</h2>
+
+      <form id="form" autocomplete="off">
+        <div class="row2">
+          <div class="field"><label for="Nome">Nome</label><input id="Nome"></div>
+          <div class="field"><label for="Idade">Idade</label><input id="Idade"></div>
+        </div>
+
+        <div class="field"><label for="Profissao">Profissão</label><input id="Profissao"></div>
+
+        <div class="field"><label for="Perfil">Perfil</label><textarea id="Perfil"></textarea></div>
+        <div class="field"><label for="Visual">Visual</label><textarea id="Visual"></textarea></div>
+        <div class="field"><label for="Mensagem">Mensagem</label><textarea id="Mensagem"></textarea></div>
+
+        <div class="row2">
+          <div class="field"><label for="PublicoAlvo">Público-alvo</label><input id="PublicoAlvo"></div>
+          <div class="field"><label for="Superpoder">Superpoder</label><input id="Superpoder"></div>
+        </div>
+
+        <div class="field"><label for="FraseEfeito">Frase de efeito</label><textarea id="FraseEfeito"></textarea></div>
+
+        <div class="section">
+          <h2 style="margin-bottom:10px">Prompt visual</h2>
+          <div class="field"><label for="PromptVisualEN">Prompt visual (EN)</label><textarea id="PromptVisualEN"></textarea></div>
+          <div class="field"><label for="PromptNegativoEN">Prompt negativo (EN)</label><textarea id="PromptNegativoEN"></textarea></div>
+          <div class="row2">
+            <div class="field"><label for="Seed">Seed</label><input id="Seed" inputmode="numeric"></div>
+            <div class="field"><label for="Modelo">Modelo</label><input id="Modelo"></div>
+          </div>
+        </div>
+
+        <div class="section">
+          <h2 style="margin-bottom:10px">Voz</h2>
+          <div class="row2">
+            <div class="field"><label for="VozPersonagem">Voz do personagem</label><input id="VozPersonagem"></div>
+            <div class="field"><label for="Idioma">Idioma</label><input id="Idioma" value="Português (Brasil)"></div>
+          </div>
+          <div class="field"><label for="TomVoz">Tom de voz</label><input id="TomVoz"></div>
+          <div class="field">
+            <label>Tags de tom</label>
+            <div class="chips" id="tagsBox"></div>
+            <span class="hint">Marque quantas quiser. Para criar uma tag nova, use o campo abaixo.</span>
+          </div>
+          <div class="field">
+            <label for="novaTag">Nova tag de tom</label>
+            <div style="display:flex;gap:8px">
+              <input id="novaTag" placeholder="Ex.: nostálgica">
+              <button type="button" id="addTagBtn">Adicionar</button>
+            </div>
+          </div>
+          <div class="field"><label for="TomPersonalizado">Tom personalizado</label><input id="TomPersonalizado"></div>
+          <div class="field"><label for="ObsVoz">Observações da voz</label><textarea id="ObsVoz"></textarea></div>
+        </div>
+
+        <div class="section">
+          <h2 style="margin-bottom:10px">Controle</h2>
+          <div class="row2">
+            <div class="field">
+              <label for="Status">Status</label>
+              <select id="Status">
+                <option value="Rascunho">Rascunho</option>
+                <option value="Em Produção">Em Produção</option>
+                <option value="Aprovado">Aprovado</option>
+                <option value="Arquivado">Arquivado</option>
+              </select>
+            </div>
+            <div class="field"><label for="Observacoes">Observações</label><input id="Observacoes"></div>
+          </div>
+        </div>
+
+        <div class="actions" style="margin-top:18px">
+          <button type="button" class="primary" id="salvarBtn">Salvar</button>
+          <button type="button" id="excluirBtn">Excluir</button>
+          <button type="button" id="limparBtn">Limpar formulário</button>
+        </div>
+
+        <p class="status-msg" id="msg"></p>
+      </form>
+    </section>
+
+  </div>
+</div>
 
 <script>
-// ===== CONFIGURAÇÃO =====
-const cfg = {
+// ================= CONFIGURAÇÃO =================
+const CFG = {
   auth: {
     clientId: "d791e8e6-801c-4188-aeca-db6b2e17eb72",
     authority: "https://login.microsoftonline.com/485840c3-f0b8-4468-8238-3a9747c44ea2",
-    // usa o endereço da página atual: funciona em localhost e no GitHub Pages
     redirectUri: window.location.origin + window.location.pathname
   },
-  // localStorage guarda o login mesmo se o retorno abrir em outra aba
   cache: { cacheLocation: "localStorage" }
 };
 
 const SITE_ID = "magnoapp.sharepoint.com,ba8f2ec5-aee8-4a5c-ba89-533265b0d479,e1da036b-c804-490c-b01e-c5e1c6c68ecb";
-const LISTA = "Personagens";
-const SCOPES = ["Sites.ReadWrite.All", "Files.ReadWrite.All"];
+const LISTA   = "Personagens";
+const SCOPES  = ["Sites.ReadWrite.All", "Files.ReadWrite.All"];
 
-const msalApp = new msal.PublicClientApplication(cfg);
-const out = document.getElementById("out");
+const CAMPOS_TEXTO = [
+  "Nome","Idade","Profissao","Perfil","Visual","Mensagem","PublicoAlvo","Superpoder",
+  "FraseEfeito","PromptVisualEN","PromptNegativoEN","Modelo","TomVoz","Idioma",
+  "VozPersonagem","Observacoes","TomPersonalizado","ObsVoz"
+];
 
-// limpa a caixa e escreve uma linha
-function log(t) { out.textContent += t + "\n"; }
-function limpar() { out.textContent = ""; }
+const TAGS_PADRAO = [
+  "alegre","calma","confiante","animada","pausada","brava","sussurrada","misteriosa",
+  "dramática","amigável","radialista","didática","formal","carinhosa"
+];
 
-// ===== TOKEN =====
+let tagsDisponiveis = [...TAGS_PADRAO];
+let itemAtualId = null;   // null = novo personagem
+let todosItens = [];
+
+const msalApp = new msal.PublicClientApplication(CFG);
+const $ = (id) => document.getElementById(id);
+
+// ================= MENSAGENS =================
+function msg(texto, tipo) {
+  const el = $("msg");
+  el.textContent = texto || "";
+  el.className = "status-msg" + (tipo ? " " + tipo : "");
+}
+
+// ================= TOKEN =================
 async function pegarToken() {
   const conta = msalApp.getAllAccounts()[0];
   if (!conta) throw new Error("Faça login primeiro.");
@@ -47,96 +270,260 @@ async function pegarToken() {
   return r.accessToken;
 }
 
-// ===== BOTÕES =====
-document.getElementById("login").onclick = () => {
-  limpar();
-  log("Redirecionando para o login...");
-  msalApp.loginRedirect({ scopes: SCOPES }).catch((e) => {
-    log("ERRO AO INICIAR LOGIN:");
-    log(e.errorCode || "");
-    log(e.message || String(e));
+// ================= GRAPH =================
+const URL_ITENS = `https://graph.microsoft.com/v1.0/sites/${SITE_ID}/lists/${LISTA}/items`;
+
+async function graphGet(url) {
+  const token = await pegarToken();
+  const res = await fetch(url, { headers: { Authorization: "Bearer " + token } });
+  if (!res.ok) throw new Error("Erro " + res.status + ": " + (await res.text()));
+  return res.json();
+}
+
+async function carregarLista() {
+  if (!msalApp.getAllAccounts().length) return;
+  $("lista").innerHTML = '<div style="color:var(--muted);font-size:12px">Carregando...</div>';
+  try {
+    const data = await graphGet(URL_ITENS + "?expand=fields&$top=200");
+    todosItens = (data.value || []).map(it => ({
+      id: it.id,
+      fields: it.fields || {}
+    }));
+    renderLista();
+  } catch (e) {
+    $("lista").innerHTML = '<div style="color:#b3261e;font-size:12px">' + e.message + '</div>';
+  }
+}
+
+function renderLista() {
+  const termo = ($("busca").value || "").toLowerCase().trim();
+  const filtrados = todosItens.filter(it =>
+    (it.fields.Nome || "").toLowerCase().includes(termo)
+  );
+
+  if (!filtrados.length) {
+    $("lista").innerHTML = '<div style="color:var(--muted);font-size:12px">Nenhum personagem encontrado.</div>';
+    return;
+  }
+
+  $("lista").innerHTML = "";
+  filtrados.forEach(it => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "pitem" + (String(it.id) === String(itemAtualId) ? " active" : "");
+    btn.innerHTML =
+      '<span class="nm">' + esc(it.fields.Nome || "(sem nome)") + '</span>' +
+      '<span class="st">' + esc(it.fields.Status || "Rascunho") + '</span>';
+    btn.onclick = () => selecionar(it);
+    $("lista").appendChild(btn);
   });
-};
+}
 
-document.getElementById("sair").onclick = () => {
-  msalApp.logoutRedirect();
-};
+function esc(s) {
+  return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+}
 
-document.getElementById("diag").onclick = () => {
-  limpar();
-  log("Endereço atual: " + window.location.href);
-  log("redirectUri usado: " + cfg.auth.redirectUri);
-  log("Tem código na URL: " + (window.location.hash.includes("code=") ? "sim" : "não"));
-  const contas = msalApp.getAllAccounts();
-  log("Contas em cache: " + contas.length);
-  if (contas.length > 0) log("Usuário: " + contas[0].username);
-};
+// ================= FORMULÁRIO =================
+function montarTags() {
+  const box = $("tagsBox");
+  box.innerHTML = "";
+  tagsDisponiveis.forEach(tag => {
+    const lab = document.createElement("label");
+    lab.className = "chip";
+    lab.innerHTML = '<input type="checkbox" value="' + esc(tag) + '"><span>' + esc(tag) + '</span>';
+    box.appendChild(lab);
+  });
+}
 
-document.getElementById("gravar").onclick = async () => {
-  limpar();
+function lerFormulario() {
+  const f = {};
+  CAMPOS_TEXTO.forEach(k => { f[k] = ($(k).value || "").trim(); });
+  f.Seed = ($("Seed").value || "").trim();
+  f.Status = $("Status").value;
+  f.TagsTom = Array.from(document.querySelectorAll('#tagsBox input:checked')).map(i => i.value);
+  return f;
+}
+
+function preencherFormulario(fields) {
+  CAMPOS_TEXTO.forEach(k => { $(k).value = fields[k] || ""; });
+  $("Seed").value = fields.Seed != null ? String(fields.Seed) : "";
+  $("Status").value = fields.Status || "Rascunho";
+
+  const tags = Array.isArray(fields.TagsTom) ? fields.TagsTom : [];
+  tags.forEach(t => {
+    if (!tagsDisponiveis.includes(t)) tagsDisponiveis.push(t);
+  });
+  montarTags();
+  document.querySelectorAll('#tagsBox input').forEach(i => {
+    i.checked = tags.includes(i.value);
+  });
+}
+
+function limparFormulario() {
+  itemAtualId = null;
+  CAMPOS_TEXTO.forEach(k => { $(k).value = ""; });
+  $("Seed").value = "";
+  $("Idioma").value = "Português (Brasil)";
+  $("Status").value = "Rascunho";
+  document.querySelectorAll('#tagsBox input').forEach(i => { i.checked = false; });
+  $("formTitle").textContent = "Novo personagem";
+  renderLista();
+  msg("");
+}
+
+function selecionar(item) {
+  itemAtualId = item.id;
+  preencherFormulario(item.fields);
+  $("formTitle").textContent = "Editando: " + (item.fields.Nome || "(sem nome)");
+  renderLista();
+  msg("");
+}
+
+// ================= SALVAR =================
+async function salvar() {
+  const f = lerFormulario();
+
+  if (!f.Nome) {
+    msg("O campo Nome é obrigatório.", "err");
+    return;
+  }
+
+  // Seed precisa ser número
+  if (f.Seed !== "" && isNaN(Number(f.Seed))) {
+    msg("O campo Seed deve ser um número.", "err");
+    return;
+  }
+
+  const fields = {};
+  CAMPOS_TEXTO.forEach(k => { fields[k] = f[k]; });
+  fields.Status = f.Status;
+  fields.TagsTom = f.TagsTom;
+  if (f.Seed !== "") fields.Seed = Number(f.Seed);
+
+  // Title oculto: preenche igual ao Nome para evitar erro de campo obrigatório
+  fields.Title = f.Nome;
+
+  msg("Salvando...");
+
   try {
     const token = await pegarToken();
-    log("Token obtido.");
+    let res;
 
-    const corpo = {
-      fields: {
-        Title: "TESTE — apagar",
-        Idade: "60",
-        Profissao: "Teste",
-        Perfil: "Item criado pelo teste de gravacao.",
-        Status: "Rascunho"
-      }
-    };
-
-    const res = await fetch(
-      "https://graph.microsoft.com/v1.0/sites/" + SITE_ID + "/lists/" + LISTA + "/items",
-      {
+    if (itemAtualId) {
+      res = await fetch(`${URL_ITENS}/${itemAtualId}/fields`, {
+        method: "PATCH",
+        headers: {
+          Authorization: "Bearer " + token,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify(fields)
+      });
+    } else {
+      res = await fetch(URL_ITENS, {
         method: "POST",
         headers: {
           Authorization: "Bearer " + token,
           "Content-Type": "application/json"
         },
-        body: JSON.stringify(corpo)
-      }
-    );
+        body: JSON.stringify({ fields })
+      });
+    }
 
     const data = await res.json();
 
-    if (res.ok) {
-      log("SUCESSO — item criado.");
-      log("ID do item: " + data.id);
-      log("Abra a lista Personagens e confirme se aparece TESTE — apagar.");
-    } else {
-      log("ERRO " + res.status + ":");
-      log(JSON.stringify(data, null, 2));
+    if (!res.ok) {
+      msg("Erro " + res.status + ": " + (data.error?.message || JSON.stringify(data)), "err");
+      return;
     }
+
+    if (!itemAtualId) itemAtualId = data.id;
+
+    msg("Salvo com sucesso.", "ok");
+    await carregarLista();
+    $("formTitle").textContent = "Editando: " + f.Nome;
   } catch (e) {
-    log("FALHA: " + (e.message || e));
+    msg("Falha ao salvar: " + (e.message || e), "err");
   }
+}
+
+// ================= EXCLUIR =================
+async function excluir() {
+  if (!itemAtualId) {
+    msg("Selecione um personagem para excluir.", "err");
+    return;
+  }
+  const nome = $("Nome").value || "(sem nome)";
+  if (!confirm("Excluir o personagem \"" + nome + "\"? Esta ação não pode ser desfeita.")) return;
+
+  msg("Excluindo...");
+  try {
+    const token = await pegarToken();
+    const res = await fetch(`${URL_ITENS}/${itemAtualId}`, {
+      method: "DELETE",
+      headers: { Authorization: "Bearer " + token }
+    });
+
+    if (!res.ok) {
+      msg("Erro " + res.status + " ao excluir.", "err");
+      return;
+    }
+
+    msg("Personagem excluído.", "ok");
+    limparFormulario();
+    await carregarLista();
+  } catch (e) {
+    msg("Falha ao excluir: " + (e.message || e), "err");
+  }
+}
+
+// ================= EVENTOS =================
+$("loginBtn").onclick = () => {
+  msalApp.loginRedirect({ scopes: SCOPES }).catch(e => msg("Erro no login: " + e.message, "err"));
 };
 
-// ===== INICIALIZAÇÃO (trata o retorno do login) =====
+$("logoutBtn").onclick = () => msalApp.logoutRedirect();
+
+$("novoBtn").onclick = limparFormulario;
+$("recarregarBtn").onclick = carregarLista;
+$("busca").oninput = renderLista;
+$("salvarBtn").onclick = salvar;
+$("excluirBtn").onclick = excluir;
+$("limparBtn").onclick = limparFormulario;
+
+$("addTagBtn").onclick = () => {
+  const nova = ($("novaTag").value || "").trim().toLowerCase();
+  if (!nova) return;
+  if (!tagsDisponiveis.includes(nova)) {
+    tagsDisponiveis.push(nova);
+    montarTags();
+  }
+  const input = Array.from(document.querySelectorAll('#tagsBox input'))
+    .find(i => i.value === nova);
+  if (input) input.checked = true;
+  $("novaTag").value = "";
+};
+
+// ================= INICIALIZAÇÃO =================
 (async () => {
+  montarTags();
+
   try {
     const resposta = await msalApp.handleRedirectPromise();
     if (resposta) {
-      log("Login concluído: " + resposta.account.username);
-      log("Clique em Criar item de teste.");
-      return;
+      $("who").innerHTML = "Conectado como <strong>" + esc(resposta.account.username) + "</strong>";
     }
-  } catch (erro) {
-    log("ERRO NO RETORNO DO LOGIN:");
-    log(erro.errorCode || "");
-    log(erro.message || String(erro));
-    return;
+  } catch (e) {
+    msg("Erro no retorno do login: " + (e.message || e), "err");
   }
 
   const contas = msalApp.getAllAccounts();
   if (contas.length > 0) {
-    log("Login ativo: " + contas[0].username);
-    log("Clique em Criar item de teste.");
+    $("who").innerHTML = "Conectado como <strong>" + esc(contas[0].username) + "</strong>";
+    $("loginBtn").hidden = true;
+    $("logoutBtn").hidden = false;
+    await carregarLista();
   } else {
-    log("Clique em Entrar com Microsoft.");
+    $("who").textContent = "Não conectado";
   }
 })();
 </script>
