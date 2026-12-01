@@ -463,8 +463,11 @@ async function excluir() {
       headers: { Authorization: "Bearer " + token }
     });
 
-    if (!res.ok) {
-      msg("Erro " + res.status + " ao excluir.", "err");
+      if (!res.ok) {
+      const detalhe = data.error?.message || JSON.stringify(data);
+      const campos = data.error?.details ? " | Campos: " + JSON.stringify(data.error.details) : "";
+      msg("Erro " + res.status + ": " + detalhe + campos, "err");
+      console.error("Resposta completa do Graph:", data);
       return;
     }
 
