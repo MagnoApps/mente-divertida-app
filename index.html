@@ -7,33 +7,19 @@
 <script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@2.38.3/lib/msal-browser.min.js"></script>
 <style>
 :root {
-  --paper: #eef3ec;
-  --card: #ffffff;
-  --ink: #1d3a3a;
-  --muted: #5d7170;
-  --line: #d3ddd5;
-  --accent: #d9583c;
-  --accent-ink: #ffffff;
-  --soft: #e2ece4;
+  --paper: #eef3ec; --card: #ffffff; --ink: #1d3a3a; --muted: #5d7170;
+  --line: #d3ddd5; --accent: #d9583c; --accent-ink: #ffffff; --soft: #e2ece4;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --paper: #13201f;
-    --card: #1b2b2a;
-    --ink: #e4efe9;
-    --muted: #9db3ae;
-    --line: #2f4543;
-    --accent: #f08a6e;
-    --accent-ink: #1a1210;
-    --soft: #223433;
+    --paper: #13201f; --card: #1b2b2a; --ink: #e4efe9; --muted: #9db3ae;
+    --line: #2f4543; --accent: #f08a6e; --accent-ink: #1a1210; --soft: #223433;
     color-scheme: dark;
   }
 }
 body {
-  margin: 0;
-  background: var(--paper);
-  color: var(--ink);
+  margin: 0; background: var(--paper); color: var(--ink);
   font: 14px/1.5 "Inter", system-ui, sans-serif;
   padding: 20px max(16px, env(safe-area-inset-left, 0px)) 20px max(16px, env(safe-area-inset-right, 0px));
 }
@@ -76,7 +62,6 @@ button {
   padding: 9px 14px; border: 1px solid var(--line); background: var(--card); color: var(--ink);
 }
 button.primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
-button:disabled { opacity: .5; cursor: not-allowed; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 
 .list-box { max-height: 70vh; overflow-y: auto; margin-top: 10px; }
@@ -101,6 +86,13 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .status-msg { color: var(--muted); font-size: 12px; min-height: 1.2em; margin-top: 10px; }
 .status-msg.err { color: #b3261e; }
 .status-msg.ok { color: #1b6b3a; }
+
+.diag {
+  background: var(--paper); border: 1px dashed var(--line); border-radius: 12px;
+  padding: 12px; margin-top: 12px; font-family: ui-monospace, monospace;
+  font-size: 12px; white-space: pre-wrap; word-break: break-word;
+  max-height: 320px; overflow: auto;
+}
 </style>
 </head>
 <body>
@@ -127,6 +119,9 @@ button:disabled { opacity: .5; cursor: not-allowed; }
         <button id="novoBtn" class="primary" style="flex:1">Novo</button>
         <button id="recarregarBtn">Recarregar</button>
       </div>
+      <div class="actions">
+        <button id="diagBtn" style="flex:1">Ver campos</button>
+      </div>
       <div class="list-box" id="lista">
         <div style="color:var(--muted);font-size:12px">Entre com a conta Microsoft para carregar.</div>
       </div>
@@ -134,6 +129,8 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 
     <section class="panel">
       <h2 id="formTitle">Dados do personagem</h2>
+
+      <div class="diag" id="diagBox" hidden></div>
 
       <form id="form" autocomplete="off">
         <div class="row2">
@@ -261,13 +258,46 @@ async function pegarToken() {
   return r.accessToken;
 }
 
-const URL_ITENS = `https://graph.microsoft.com/v1.0/sites/${SITE_ID}/lists/${LISTA}/items`;
+const URL_BASE  = `https://graph.microsoft.com/v1.0/sites/${SITE_ID}/lists/${LISTA}`;
+const URL_ITENS = URL_BASE + "/items";
 
 async function graphGet(url) {
   const token = await pegarToken();
   const res = await fetch(url, { headers: { Authorization: "Bearer " + token } });
-  if (!res.ok) throw new Error("Erro " + res.status + ": " + (await res.text()));
-  return res.json();
+  const texto = await res.text();
+  if (!res.ok) throw new Error("Erro " + res.status + ": " + texto);
+  return JSON.parse(texto);
+}
+
+// ===== DIAGNÓSTICO: mostra os nomes internos reais dos campos =====
+async function verCampos() {
+  const box = $("diagBox");
+  box.hidden = false;
+  box.textContent = "Consultando a lista...";
+
+  try {
+    const data = await graphGet(URL_BASE + "/columns?$select=name,displayName,readOnly,required,text,choice,number");
+
+    const linhas = (data.value || []).map(c => {
+      let tipo = "texto";
+      if (c.choice) tipo = "escolha" + (c.choice.allowMultipleSelections ? " (múltipla)" : " (única)");
+      else if (c.number) tipo = "número";
+      else if (c.text) tipo = "texto";
+      const req = c.required ? " [obrigatório]" : "";
+      const ro = c.readOnly ? " [somente leitura]" : "";
+      return c.name + "  →  " + c.displayName + "  (" + tipo + ")" + req + ro;
+    });
+
+    box.textContent =
+      "NOMES INTERNOS DOS CAMPOS DA LISTA " + LISTA + "\n" +
+      "==========================================\n\n" +
+      linhas.join("\n") +
+      "\n\nTotal: " + linhas.length + " campos.";
+
+    console.log("Colunas da lista:", data.value);
+  } catch (e) {
+    box.textContent = "Falha ao consultar: " + (e.message || e);
+  }
 }
 
 async function carregarLista() {
@@ -285,7 +315,7 @@ async function carregarLista() {
 function renderLista() {
   const termo = ($("busca").value || "").toLowerCase().trim();
   const filtrados = todosItens.filter(it =>
-    (it.fields.Nome || "").toLowerCase().includes(termo)
+    (it.fields.Nome || it.fields.Title || "").toLowerCase().includes(termo)
   );
 
   if (!filtrados.length) {
@@ -299,7 +329,7 @@ function renderLista() {
     btn.type = "button";
     btn.className = "pitem" + (String(it.id) === String(itemAtualId) ? " active" : "");
     btn.innerHTML =
-      '<span class="nm">' + esc(it.fields.Nome || "(sem nome)") + '</span>' +
+      '<span class="nm">' + esc(it.fields.Nome || it.fields.Title || "(sem nome)") + '</span>' +
       '<span class="st">' + esc(it.fields.Status || "Rascunho") + '</span>';
     btn.onclick = () => selecionar(it);
     $("lista").appendChild(btn);
@@ -356,7 +386,7 @@ function limparFormulario() {
 function selecionar(item) {
   itemAtualId = item.id;
   preencherFormulario(item.fields);
-  $("formTitle").textContent = "Editando: " + (item.fields.Nome || "(sem nome)");
+  $("formTitle").textContent = "Editando: " + (item.fields.Nome || item.fields.Title || "(sem nome)");
   renderLista();
   msg("");
 }
@@ -378,20 +408,12 @@ async function salvar() {
 
   CAMPOS_TEXTO.forEach(k => {
     const v = f[k];
-    if (v !== "" && v !== null && v !== undefined) {
-      fields[k] = v;
-    }
+    if (v !== "" && v !== null && v !== undefined) fields[k] = v;
   });
 
   if (f.Status) fields.Status = f.Status;
-
-  if (Array.isArray(f.TagsTom) && f.TagsTom.length > 0) {
-    fields.TagsTom = f.TagsTom;
-  }
-
+  if (Array.isArray(f.TagsTom) && f.TagsTom.length > 0) fields.TagsTom = f.TagsTom;
   if (f.Seed !== "") fields.Seed = Number(f.Seed);
-
-  fields.Title = f.Nome;
 
   msg("Salvando...");
   console.log("Campos enviados:", JSON.stringify(fields, null, 2));
@@ -403,19 +425,13 @@ async function salvar() {
     if (itemAtualId) {
       res = await fetch(`${URL_ITENS}/${itemAtualId}/fields`, {
         method: "PATCH",
-        headers: {
-          Authorization: "Bearer " + token,
-          "Content-Type": "application/json"
-        },
+        headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
         body: JSON.stringify(fields)
       });
     } else {
       res = await fetch(URL_ITENS, {
         method: "POST",
-        headers: {
-          Authorization: "Bearer " + token,
-          "Content-Type": "application/json"
-        },
+        headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
         body: JSON.stringify({ fields })
       });
     }
@@ -427,7 +443,8 @@ async function salvar() {
     if (!res.ok) {
       const detalhe = data.error?.message || texto || "(sem detalhe)";
       msg("Erro " + res.status + ": " + detalhe, "err");
-      console.error("Resposta completa do Graph:", data);
+      $("diagBox").hidden = false;
+      $("diagBox").textContent = "RESPOSTA DO SHAREPOINT:\n\n" + JSON.stringify(data, null, 2);
       return;
     }
 
@@ -477,6 +494,7 @@ $("loginBtn").onclick = () => {
 $("logoutBtn").onclick = () => msalApp.logoutRedirect();
 $("novoBtn").onclick = limparFormulario;
 $("recarregarBtn").onclick = carregarLista;
+$("diagBtn").onclick = verCampos;
 $("busca").oninput = renderLista;
 $("salvarBtn").onclick = salvar;
 $("excluirBtn").onclick = excluir;
