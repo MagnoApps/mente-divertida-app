@@ -7,48 +7,73 @@
 </head>
 <body style="font-family:system-ui;padding:40px;max-width:760px">
 <h2>Teste de gravação — lista Personagens</h2>
+
 <button id="login" style="padding:10px 18px;font-size:15px">Entrar com Microsoft</button>
 <button id="gravar" style="padding:10px 18px;font-size:15px;margin-left:8px">Criar item de teste</button>
 <button id="sair" style="padding:10px 18px;font-size:15px;margin-left:8px">Sair</button>
+<button id="diag" style="padding:10px 18px;font-size:15px;margin-left:8px">Diagnóstico</button>
+
 <pre id="out" style="background:#f4f4f4;padding:16px;margin-top:20px;white-space:pre-wrap"></pre>
 
 <script>
+// ===== CONFIGURAÇÃO =====
 const cfg = {
   auth: {
     clientId: "d791e8e6-801c-4188-aeca-db6b2e17eb72",
     authority: "https://login.microsoftonline.com/485840c3-f0b8-4468-8238-3a9747c44ea2",
+    // usa o endereço da página atual: funciona em localhost e no GitHub Pages
     redirectUri: window.location.origin + window.location.pathname
   },
-  cache: { cacheLocation: "sessionStorage" }
+  // localStorage guarda o login mesmo se o retorno abrir em outra aba
+  cache: { cacheLocation: "localStorage" }
 };
 
 const SITE_ID = "magnoapp.sharepoint.com,ba8f2ec5-aee8-4a5c-ba89-533265b0d479,e1da036b-c804-490c-b01e-c5e1c6c68ecb";
 const LISTA = "Personagens";
+const SCOPES = ["Sites.ReadWrite.All", "Files.ReadWrite.All"];
 
 const msalApp = new msal.PublicClientApplication(cfg);
 const out = document.getElementById("out");
-const log = (t) => out.textContent += t + "\n";
 
+// limpa a caixa e escreve uma linha
+function log(t) { out.textContent += t + "\n"; }
+function limpar() { out.textContent = ""; }
+
+// ===== TOKEN =====
 async function pegarToken() {
   const conta = msalApp.getAllAccounts()[0];
   if (!conta) throw new Error("Faça login primeiro.");
-  const r = await msalApp.acquireTokenSilent({
-    scopes: ["Sites.ReadWrite.All"],
-    account: conta
-  });
+  const r = await msalApp.acquireTokenSilent({ scopes: SCOPES, account: conta });
   return r.accessToken;
 }
 
+// ===== BOTÕES =====
 document.getElementById("login").onclick = () => {
-  msalApp.loginRedirect({ scopes: ["Sites.ReadWrite.All", "Files.ReadWrite.All"] });
+  limpar();
+  log("Redirecionando para o login...");
+  msalApp.loginRedirect({ scopes: SCOPES }).catch((e) => {
+    log("ERRO AO INICIAR LOGIN:");
+    log(e.errorCode || "");
+    log(e.message || String(e));
+  });
 };
 
 document.getElementById("sair").onclick = () => {
   msalApp.logoutRedirect();
 };
 
+document.getElementById("diag").onclick = () => {
+  limpar();
+  log("Endereço atual: " + window.location.href);
+  log("redirectUri usado: " + cfg.auth.redirectUri);
+  log("Tem código na URL: " + (window.location.hash.includes("code=") ? "sim" : "não"));
+  const contas = msalApp.getAllAccounts();
+  log("Contas em cache: " + contas.length);
+  if (contas.length > 0) log("Usuário: " + contas[0].username);
+};
+
 document.getElementById("gravar").onclick = async () => {
-  out.textContent = "";
+  limpar();
   try {
     const token = await pegarToken();
     log("Token obtido.");
@@ -90,8 +115,22 @@ document.getElementById("gravar").onclick = async () => {
   }
 };
 
+// ===== INICIALIZAÇÃO (trata o retorno do login) =====
 (async () => {
-  await msalApp.handleRedirectPromise();
+  try {
+    const resposta = await msalApp.handleRedirectPromise();
+    if (resposta) {
+      log("Login concluído: " + resposta.account.username);
+      log("Clique em Criar item de teste.");
+      return;
+    }
+  } catch (erro) {
+    log("ERRO NO RETORNO DO LOGIN:");
+    log(erro.errorCode || "");
+    log(erro.message || String(erro));
+    return;
+  }
+
   const contas = msalApp.getAllAccounts();
   if (contas.length > 0) {
     log("Login ativo: " + contas[0].username);
