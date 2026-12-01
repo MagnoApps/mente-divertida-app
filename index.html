@@ -17,7 +17,7 @@ const cfg = {
   auth: {
     clientId: "d791e8e6-801c-4188-aeca-db6b2e17eb72",
     authority: "https://login.microsoftonline.com/485840c3-f0b8-4468-8238-3a9747c44ea2",
-    redirectUri: "http://localhost:5500"
+    redirectUri: window.location.origin + window.location.pathname
   },
   cache: { cacheLocation: "sessionStorage" }
 };
