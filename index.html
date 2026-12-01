@@ -42,7 +42,6 @@ h1 { font-size: 26px; letter-spacing: -0.02em; }
 h2 { font-size: 16px; letter-spacing: -0.01em; }
 .wrap { max-width: 1180px; margin: 0 auto; }
 
-/* Barra superior */
 .topbar {
   display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
   background: var(--card); border: 1px solid var(--line); border-radius: 14px;
@@ -51,7 +50,6 @@ h2 { font-size: 16px; letter-spacing: -0.01em; }
 .topbar .who { color: var(--muted); font-size: 13px; }
 .topbar .who strong { color: var(--ink); }
 
-/* Layout principal */
 .grid { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 18px; align-items: start; }
 @media (max-width: 900px) { .grid { grid-template-columns: minmax(0, 1fr); } }
 
@@ -81,7 +79,6 @@ button.primary { background: var(--accent); color: var(--accent-ink); border-col
 button:disabled { opacity: .5; cursor: not-allowed; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 
-/* Lista lateral */
 .list-box { max-height: 70vh; overflow-y: auto; margin-top: 10px; }
 .pitem {
   display: block; width: 100%; text-align: left; padding: 10px 12px; margin-bottom: 6px;
@@ -92,7 +89,6 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .pitem .nm { font-weight: 700; display: block; }
 .pitem .st { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
 
-/* Chips de tom */
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip { position: relative; display: inline-flex; }
 .chip input { position: absolute; opacity: 0; width: 1px; height: 1px; }
@@ -124,7 +120,6 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 
   <div class="grid">
 
-    <!-- LISTA LATERAL -->
     <section class="panel">
       <h2>Personagens</h2>
       <input id="busca" placeholder="Buscar por nome..." style="margin-bottom:8px">
@@ -133,11 +128,10 @@ button:disabled { opacity: .5; cursor: not-allowed; }
         <button id="recarregarBtn">Recarregar</button>
       </div>
       <div class="list-box" id="lista">
-        <div class="hint" style="color:var(--muted);font-size:12px">Entre com a conta Microsoft para carregar.</div>
+        <div style="color:var(--muted);font-size:12px">Entre com a conta Microsoft para carregar.</div>
       </div>
     </section>
 
-    <!-- FORMULÁRIO -->
     <section class="panel">
       <h2 id="formTitle">Dados do personagem</h2>
 
@@ -223,7 +217,6 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 </div>
 
 <script>
-// ================= CONFIGURAÇÃO =================
 const CFG = {
   auth: {
     clientId: "d791e8e6-801c-4188-aeca-db6b2e17eb72",
@@ -249,20 +242,18 @@ const TAGS_PADRAO = [
 ];
 
 let tagsDisponiveis = [...TAGS_PADRAO];
-let itemAtualId = null;   // null = novo personagem
+let itemAtualId = null;
 let todosItens = [];
 
 const msalApp = new msal.PublicClientApplication(CFG);
 const $ = (id) => document.getElementById(id);
 
-// ================= MENSAGENS =================
 function msg(texto, tipo) {
   const el = $("msg");
   el.textContent = texto || "";
   el.className = "status-msg" + (tipo ? " " + tipo : "");
 }
 
-// ================= TOKEN =================
 async function pegarToken() {
   const conta = msalApp.getAllAccounts()[0];
   if (!conta) throw new Error("Faça login primeiro.");
@@ -270,7 +261,6 @@ async function pegarToken() {
   return r.accessToken;
 }
 
-// ================= GRAPH =================
 const URL_ITENS = `https://graph.microsoft.com/v1.0/sites/${SITE_ID}/lists/${LISTA}/items`;
 
 async function graphGet(url) {
@@ -285,13 +275,10 @@ async function carregarLista() {
   $("lista").innerHTML = '<div style="color:var(--muted);font-size:12px">Carregando...</div>';
   try {
     const data = await graphGet(URL_ITENS + "?expand=fields&$top=200");
-    todosItens = (data.value || []).map(it => ({
-      id: it.id,
-      fields: it.fields || {}
-    }));
+    todosItens = (data.value || []).map(it => ({ id: it.id, fields: it.fields || {} }));
     renderLista();
   } catch (e) {
-    $("lista").innerHTML = '<div style="color:#b3261e;font-size:12px">' + e.message + '</div>';
+    $("lista").innerHTML = '<div style="color:#b3261e;font-size:12px">' + esc(e.message) + '</div>';
   }
 }
 
@@ -323,7 +310,6 @@ function esc(s) {
   return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
 }
 
-// ================= FORMULÁRIO =================
 function montarTags() {
   const box = $("tagsBox");
   box.innerHTML = "";
@@ -350,13 +336,9 @@ function preencherFormulario(fields) {
   $("Status").value = fields.Status || "Rascunho";
 
   const tags = Array.isArray(fields.TagsTom) ? fields.TagsTom : [];
-  tags.forEach(t => {
-    if (!tagsDisponiveis.includes(t)) tagsDisponiveis.push(t);
-  });
+  tags.forEach(t => { if (!tagsDisponiveis.includes(t)) tagsDisponiveis.push(t); });
   montarTags();
-  document.querySelectorAll('#tagsBox input').forEach(i => {
-    i.checked = tags.includes(i.value);
-  });
+  document.querySelectorAll('#tagsBox input').forEach(i => { i.checked = tags.includes(i.value); });
 }
 
 function limparFormulario() {
@@ -379,7 +361,6 @@ function selecionar(item) {
   msg("");
 }
 
-// ================= SALVAR =================
 async function salvar() {
   const f = lerFormulario();
 
@@ -388,22 +369,32 @@ async function salvar() {
     return;
   }
 
-  // Seed precisa ser número
   if (f.Seed !== "" && isNaN(Number(f.Seed))) {
     msg("O campo Seed deve ser um número.", "err");
     return;
   }
 
   const fields = {};
-  CAMPOS_TEXTO.forEach(k => { fields[k] = f[k]; });
-  fields.Status = f.Status;
-  fields.TagsTom = f.TagsTom;
+
+  CAMPOS_TEXTO.forEach(k => {
+    const v = f[k];
+    if (v !== "" && v !== null && v !== undefined) {
+      fields[k] = v;
+    }
+  });
+
+  if (f.Status) fields.Status = f.Status;
+
+  if (Array.isArray(f.TagsTom) && f.TagsTom.length > 0) {
+    fields.TagsTom = f.TagsTom;
+  }
+
   if (f.Seed !== "") fields.Seed = Number(f.Seed);
 
-  // Title oculto: preenche igual ao Nome para evitar erro de campo obrigatório
   fields.Title = f.Nome;
 
   msg("Salvando...");
+  console.log("Campos enviados:", JSON.stringify(fields, null, 2));
 
   try {
     const token = await pegarToken();
@@ -429,10 +420,14 @@ async function salvar() {
       });
     }
 
-    const data = await res.json();
+    const texto = await res.text();
+    let data = {};
+    try { data = JSON.parse(texto); } catch (e) { data = { raw: texto }; }
 
     if (!res.ok) {
-      msg("Erro " + res.status + ": " + (data.error?.message || JSON.stringify(data)), "err");
+      const detalhe = data.error?.message || texto || "(sem detalhe)";
+      msg("Erro " + res.status + ": " + detalhe, "err");
+      console.error("Resposta completa do Graph:", data);
       return;
     }
 
@@ -446,14 +441,13 @@ async function salvar() {
   }
 }
 
-// ================= EXCLUIR =================
 async function excluir() {
   if (!itemAtualId) {
     msg("Selecione um personagem para excluir.", "err");
     return;
   }
   const nome = $("Nome").value || "(sem nome)";
-  if (!confirm("Excluir o personagem \"" + nome + "\"? Esta ação não pode ser desfeita.")) return;
+  if (!confirm('Excluir o personagem "' + nome + '"? Esta ação não pode ser desfeita.')) return;
 
   msg("Excluindo...");
   try {
@@ -463,11 +457,8 @@ async function excluir() {
       headers: { Authorization: "Bearer " + token }
     });
 
-      if (!res.ok) {
-      const detalhe = data.error?.message || JSON.stringify(data);
-      const campos = data.error?.details ? " | Campos: " + JSON.stringify(data.error.details) : "";
-      msg("Erro " + res.status + ": " + detalhe + campos, "err");
-      console.error("Resposta completa do Graph:", data);
+    if (!res.ok) {
+      msg("Erro " + res.status + " ao excluir.", "err");
       return;
     }
 
@@ -479,13 +470,11 @@ async function excluir() {
   }
 }
 
-// ================= EVENTOS =================
 $("loginBtn").onclick = () => {
   msalApp.loginRedirect({ scopes: SCOPES }).catch(e => msg("Erro no login: " + e.message, "err"));
 };
 
 $("logoutBtn").onclick = () => msalApp.logoutRedirect();
-
 $("novoBtn").onclick = limparFormulario;
 $("recarregarBtn").onclick = carregarLista;
 $("busca").oninput = renderLista;
@@ -500,13 +489,11 @@ $("addTagBtn").onclick = () => {
     tagsDisponiveis.push(nova);
     montarTags();
   }
-  const input = Array.from(document.querySelectorAll('#tagsBox input'))
-    .find(i => i.value === nova);
+  const input = Array.from(document.querySelectorAll('#tagsBox input')).find(i => i.value === nova);
   if (input) input.checked = true;
   $("novaTag").value = "";
 };
 
-// ================= INICIALIZAÇÃO =================
 (async () => {
   montarTags();
 
