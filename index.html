@@ -138,6 +138,19 @@ button.primary { background: var(--accent); color: var(--accent-ink); border-col
           <div class="field"><label for="Idade">Idade</label><input id="Idade"></div>
         </div>
 
+        <div class="field">
+          <label>Sintomas de TDAH</label>
+          <div class="chips" id="sintomasBox"></div>
+          <span class="hint">Marque quantos quiser. Para criar um sintoma novo, use o campo abaixo.</span>
+        </div>
+        <div class="field">
+          <label for="novoSintoma">Novo sintoma</label>
+          <div style="display:flex;gap:8px">
+            <input id="novoSintoma" placeholder="Ex.: desatenção">
+            <button type="button" id="addSintomaBtn">Adicionar</button>
+          </div>
+        </div>
+
         <div class="field"><label for="Profissao">Profissão</label><input id="Profissao"></div>
 
         <div class="field"><label for="Perfil">Perfil</label><textarea id="Perfil"></textarea></div>
@@ -238,7 +251,10 @@ const TAGS_PADRAO = [
   "dramática","amigável","radialista","didática","formal","carinhosa"
 ];
 
+const SINTOMAS_PADRAO = [];
+
 let tagsDisponiveis = [...TAGS_PADRAO];
+let sintomasDisponiveis = [...SINTOMAS_PADRAO];
 let itemAtualId = null;
 let todosItens = [];
 
@@ -269,7 +285,6 @@ async function graphGet(url) {
   return JSON.parse(texto);
 }
 
-// ===== DIAGNÓSTICO: mostra os nomes internos reais dos campos =====
 async function verCampos() {
   const box = $("diagBox");
   box.hidden = false;
@@ -340,14 +355,27 @@ function esc(s) {
   return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
 }
 
-function montarTags() {
-  const box = $("tagsBox");
+function montarChips(boxId, lista) {
+  const box = $(boxId);
   box.innerHTML = "";
-  tagsDisponiveis.forEach(tag => {
+  lista.forEach(valor => {
     const lab = document.createElement("label");
     lab.className = "chip";
-    lab.innerHTML = '<input type="checkbox" value="' + esc(tag) + '"><span>' + esc(tag) + '</span>';
+    lab.innerHTML = '<input type="checkbox" value="' + esc(valor) + '"><span>' + esc(valor) + '</span>';
     box.appendChild(lab);
+  });
+}
+
+function montarTags() { montarChips("tagsBox", tagsDisponiveis); }
+function montarSintomas() { montarChips("sintomasBox", sintomasDisponiveis); }
+
+function lerMarcados(boxId) {
+  return Array.from(document.querySelectorAll("#" + boxId + " input:checked")).map(i => i.value);
+}
+
+function marcar(boxId, valores) {
+  document.querySelectorAll("#" + boxId + " input").forEach(i => {
+    i.checked = valores.includes(i.value);
   });
 }
 
@@ -356,7 +384,8 @@ function lerFormulario() {
   CAMPOS_TEXTO.forEach(k => { f[k] = ($(k).value || "").trim(); });
   f.Seed = ($("Seed").value || "").trim();
   f.Status = $("Status").value;
-  f.TagsTom = Array.from(document.querySelectorAll('#tagsBox input:checked')).map(i => i.value);
+  f.TagsTom = lerMarcados("tagsBox");
+  f.Tdah_Sintoma = lerMarcados("sintomasBox");
   return f;
 }
 
@@ -368,7 +397,12 @@ function preencherFormulario(fields) {
   const tags = Array.isArray(fields.TagsTom) ? fields.TagsTom : [];
   tags.forEach(t => { if (!tagsDisponiveis.includes(t)) tagsDisponiveis.push(t); });
   montarTags();
-  document.querySelectorAll('#tagsBox input').forEach(i => { i.checked = tags.includes(i.value); });
+  marcar("tagsBox", tags);
+
+  const sintomas = Array.isArray(fields.Tdah_Sintoma) ? fields.Tdah_Sintoma : [];
+  sintomas.forEach(s => { if (!sintomasDisponiveis.includes(s)) sintomasDisponiveis.push(s); });
+  montarSintomas();
+  marcar("sintomasBox", sintomas);
 }
 
 function limparFormulario() {
@@ -378,6 +412,7 @@ function limparFormulario() {
   $("Idioma").value = "Português (Brasil)";
   $("Status").value = "Rascunho";
   document.querySelectorAll('#tagsBox input').forEach(i => { i.checked = false; });
+  document.querySelectorAll('#sintomasBox input').forEach(i => { i.checked = false; });
   $("formTitle").textContent = "Novo personagem";
   renderLista();
   msg("");
@@ -412,7 +447,10 @@ async function salvar() {
   });
 
   if (f.Status) fields.Status = f.Status;
-  if (Array.isArray(f.TagsTom) && f.TagsTom.length > 0) fields.TagsTom = f.TagsTom;
+
+  fields.TagsTom = { "@odata.type": "Collection(Edm.String)", results: f.TagsTom || [] };
+  fields.Tdah_Sintoma = { "@odata.type": "Collection(Edm.String)", results: f.Tdah_Sintoma || [] };
+
   if (f.Seed !== "") fields.Seed = Number(f.Seed);
 
   msg("Salvando...");
@@ -512,8 +550,21 @@ $("addTagBtn").onclick = () => {
   $("novaTag").value = "";
 };
 
+$("addSintomaBtn").onclick = () => {
+  const novo = ($("novoSintoma").value || "").trim().toLowerCase();
+  if (!novo) return;
+  if (!sintomasDisponiveis.includes(novo)) {
+    sintomasDisponiveis.push(novo);
+    montarSintomas();
+  }
+  const input = Array.from(document.querySelectorAll('#sintomasBox input')).find(i => i.value === novo);
+  if (input) input.checked = true;
+  $("novoSintoma").value = "";
+};
+
 (async () => {
   montarTags();
+  montarSintomas();
 
   try {
     const resposta = await msalApp.handleRedirectPromise();
