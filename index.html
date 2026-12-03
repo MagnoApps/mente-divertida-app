@@ -267,6 +267,10 @@ let sintomasMarcados = [];
 let itemAtualId = null;
 let todosItens = [];
 
+// Nomes internos reais, descobertos em tempo de execução.
+let nomeInternoTags = "TagsTom";
+let nomeInternoSintomas = "Tdah_Sintoma";
+
 const msalApp = new msal.PublicClientApplication(CFG);
 const $ = (id) => document.getElementById(id);
 
@@ -300,6 +304,29 @@ async function graphGet(url) {
   return JSON.parse(texto);
 }
 
+// Descobre o nome interno real de uma coluna a partir do nome de exibição.
+async function descobrirNomeInterno(displayAlvo) {
+  const data = await graphGet(URL_BASE + "/columns?$select=name,displayName");
+  const alvo = displayAlvo.toLowerCase().replace(/[\s_]/g, "");
+  const achado = (data.value || []).find(c => {
+    const nome = (c.name || "").toLowerCase().replace(/[\s_]/g, "");
+    const disp = (c.displayName || "").toLowerCase().replace(/[\s_]/g, "");
+    return nome === alvo || disp === alvo;
+  });
+  return achado ? achado.name : null;
+}
+
+async function carregarNomesInternos() {
+  try {
+    const t = await descobrirNomeInterno("TagsTom");
+    if (t) nomeInternoTags = t;
+    const s = await descobrirNomeInterno("Tdah_Sintoma");
+    if (s) nomeInternoSintomas = s;
+  } catch (e) {
+    console.warn("Não foi possível descobrir nomes internos:", e.message);
+  }
+}
+
 async function verCampos() {
   mostrarDiag("Consultando a lista...");
 
@@ -324,7 +351,10 @@ async function verCampos() {
       "NOMES INTERNOS DOS CAMPOS DA LISTA " + LISTA + "\n" +
       "==========================================\n\n" +
       linhas.join("\n") +
-      "\n\nTotal: " + linhas.length + " campos."
+      "\n\nTotal: " + linhas.length + " campos." +
+      "\n\nNomes usados no envio:\n" +
+      "TagsTom → " + nomeInternoTags + "\n" +
+      "Tdah_Sintoma → " + nomeInternoSintomas
     );
   } catch (e) {
     mostrarDiag("Falha ao consultar: " + (e.message || e));
@@ -414,12 +444,14 @@ function preencherFormulario(fields) {
   $("Seed").value = fields.Seed != null ? String(fields.Seed) : "";
   $("Status").value = fields.Status || "Rascunho";
 
-  const tags = Array.isArray(fields.TagsTom) ? fields.TagsTom : [];
+  const tags = Array.isArray(fields[nomeInternoTags]) ? fields[nomeInternoTags]
+             : Array.isArray(fields.TagsTom) ? fields.TagsTom : [];
   tags.forEach(t => { if (!tagsDisponiveis.includes(t)) tagsDisponiveis.push(t); });
   tagsMarcadas = [...tags];
   montarTags();
 
-  const sintomas = Array.isArray(fields.Tdah_Sintoma) ? fields.Tdah_Sintoma : [];
+  const sintomas = Array.isArray(fields[nomeInternoSintomas]) ? fields[nomeInternoSintomas]
+                 : Array.isArray(fields.Tdah_Sintoma) ? fields.Tdah_Sintoma : [];
   sintomas.forEach(s => { if (!sintomasDisponiveis.includes(s)) sintomasDisponiveis.push(s); });
   sintomasMarcados = [...sintomas];
   montarSintomas();
@@ -460,7 +492,6 @@ async function enviar(token, corpo, metodo, url) {
   return { ok: res.ok, status: res.status, data };
 }
 
-// Salva em etapas e testa os formatos possíveis de cada coluna de escolha.
 async function salvar() {
   const f = lerFormulario();
 
@@ -487,6 +518,8 @@ async function salvar() {
 
   try {
     const token = await pegarToken();
+    await carregarNomesInternos();
+
     const metodo = itemAtualId ? "PATCH" : "POST";
     const url = itemAtualId ? `${URL_ITENS}/${itemAtualId}/fields` : URL_ITENS;
     const env = (obj) => (itemAtualId ? obj : { fields: obj });
@@ -503,17 +536,17 @@ async function salvar() {
 
     const urlItem = `${URL_ITENS}/${itemAtualId}/fields`;
 
-    // ETAPA 2: TagsTom — tenta coleção tipada, array simples, e valor único
+    // ETAPA 2: TagsTom usando o nome interno descoberto
     if (f.TagsTom.length > 0) {
       const tentativas = [
-        { nome: "coleção tipada", corpo: { TagsTom: { "@odata.type": "Collection(Edm.String)", results: f.TagsTom } } },
-        { nome: "array simples", corpo: { TagsTom: f.TagsTom } },
-        { nome: "valor único", corpo: { TagsTom: f.TagsTom[0] } }
+        { nome: "coleção tipada", corpo: { [nomeInternoTags]: { "@odata.type": "Collection(Edm.String)", results: f.TagsTom } } },
+        { nome: "array simples", corpo: { [nomeInternoTags]: f.TagsTom } },
+        { nome: "valor único", corpo: { [nomeInternoTags]: f.TagsTom[0] } }
       ];
       let ok = false;
       for (const t of tentativas) {
         r = await enviar(token, t.corpo, "PATCH", urlItem);
-        log.push("Etapa 2 TagsTom (" + t.nome + "): " + (r.ok ? "OK" : "FALHOU " + r.status));
+        log.push("Etapa 2 TagsTom [" + nomeInternoTags + "] (" + t.nome + "): " + (r.ok ? "OK" : "FALHOU " + r.status));
         if (r.ok) { ok = true; break; }
       }
       if (!ok) {
@@ -523,17 +556,17 @@ async function salvar() {
       }
     }
 
-    // ETAPA 3: Tdah_Sintoma — mesmas tentativas
+    // ETAPA 3: Tdah_Sintoma
     if (f.Tdah_Sintoma.length > 0) {
       const tentativas = [
-        { nome: "coleção tipada", corpo: { Tdah_Sintoma: { "@odata.type": "Collection(Edm.String)", results: f.Tdah_Sintoma } } },
-        { nome: "array simples", corpo: { Tdah_Sintoma: f.Tdah_Sintoma } },
-        { nome: "valor único", corpo: { Tdah_Sintoma: f.Tdah_Sintoma[0] } }
+        { nome: "coleção tipada", corpo: { [nomeInternoSintomas]: { "@odata.type": "Collection(Edm.String)", results: f.Tdah_Sintoma } } },
+        { nome: "array simples", corpo: { [nomeInternoSintomas]: f.Tdah_Sintoma } },
+        { nome: "valor único", corpo: { [nomeInternoSintomas]: f.Tdah_Sintoma[0] } }
       ];
       let ok = false;
       for (const t of tentativas) {
         r = await enviar(token, t.corpo, "PATCH", urlItem);
-        log.push("Etapa 3 Tdah_Sintoma (" + t.nome + "): " + (r.ok ? "OK" : "FALHOU " + r.status));
+        log.push("Etapa 3 Tdah_Sintoma [" + nomeInternoSintomas + "] (" + t.nome + "): " + (r.ok ? "OK" : "FALHOU " + r.status));
         if (r.ok) { ok = true; break; }
       }
       if (!ok) {
@@ -630,6 +663,7 @@ $("addSintomaBtn").onclick = () => {
     $("who").innerHTML = "Conectado como <strong>" + esc(contas[0].username) + "</strong>";
     $("loginBtn").hidden = true;
     $("logoutBtn").hidden = false;
+    await carregarNomesInternos();
     await carregarLista();
   } else {
     $("who").textContent = "Não conectado";
