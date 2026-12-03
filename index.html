@@ -74,14 +74,19 @@ button.primary { background: var(--accent); color: var(--accent-ink); border-col
 .pitem .nm { font-weight: 700; display: block; }
 .pitem .st { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
 
+/* Chips como botões: clique direto, sem label/input escondido */
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.chip { position: relative; display: inline-flex; }
-.chip input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-.chip span {
-  display: inline-flex; padding: 7px 12px; border-radius: 999px;
-  border: 1px solid var(--line); background: var(--paper); cursor: pointer; font-size: 13px;
+.chip-btn {
+  display: inline-flex; align-items: center; padding: 7px 12px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--paper); color: var(--ink);
+  cursor: pointer; font-size: 13px; font-weight: 500; user-select: none;
+  transition: background .12s, color .12s, border-color .12s;
 }
-.chip input:checked + span { background: var(--accent); color: var(--accent-ink); border-color: transparent; font-weight: 600; }
+.chip-btn:hover { border-color: var(--accent); }
+.chip-btn.on {
+  background: var(--accent); color: var(--accent-ink);
+  border-color: transparent; font-weight: 700;
+}
 
 .status-msg { color: var(--muted); font-size: 12px; min-height: 1.2em; margin-top: 10px; }
 .status-msg.err { color: #b3261e; }
@@ -141,7 +146,7 @@ button.primary { background: var(--accent); color: var(--accent-ink); border-col
         <div class="field">
           <label>Sintomas de TDAH</label>
           <div class="chips" id="sintomasBox"></div>
-          <span class="hint">Marque quantos quiser. Para criar um sintoma novo, use o campo abaixo.</span>
+          <span class="hint">Clique para marcar ou desmarcar. Para criar um sintoma novo, use o campo abaixo.</span>
         </div>
         <div class="field">
           <label for="novoSintoma">Novo sintoma</label>
@@ -184,7 +189,7 @@ button.primary { background: var(--accent); color: var(--accent-ink); border-col
           <div class="field">
             <label>Tags de tom</label>
             <div class="chips" id="tagsBox"></div>
-            <span class="hint">Marque quantas quiser. Para criar uma tag nova, use o campo abaixo.</span>
+            <span class="hint">Clique para marcar ou desmarcar. Para criar uma tag nova, use o campo abaixo.</span>
           </div>
           <div class="field">
             <label for="novaTag">Nova tag de tom</label>
@@ -251,10 +256,16 @@ const TAGS_PADRAO = [
   "dramática","amigável","radialista","didática","formal","carinhosa"
 ];
 
-const SINTOMAS_PADRAO = [];
+const SINTOMAS_PADRAO = [
+  "desatenção","hiperatividade","impulsividade","desorganização","procrastinação",
+  "distração fácil","esquecimento","inquietação","dificuldade de foco",
+  "perda de objetos","interrupção de fala","agitação motora"
+];
 
 let tagsDisponiveis = [...TAGS_PADRAO];
 let sintomasDisponiveis = [...SINTOMAS_PADRAO];
+let tagsMarcadas = [];
+let sintomasMarcados = [];
 let itemAtualId = null;
 let todosItens = [];
 
@@ -355,37 +366,42 @@ function esc(s) {
   return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
 }
 
-function montarChips(boxId, lista) {
+// ===== CHIPS COMO BOTÕES =====
+function montarChips(boxId, lista, selecionados, aoAlternar) {
   const box = $(boxId);
   box.innerHTML = "";
   lista.forEach(valor => {
-    const lab = document.createElement("label");
-    lab.className = "chip";
-    lab.innerHTML = '<input type="checkbox" value="' + esc(valor) + '"><span>' + esc(valor) + '</span>';
-    box.appendChild(lab);
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "chip-btn" + (selecionados.includes(valor) ? " on" : "");
+    btn.textContent = valor;
+    btn.onclick = () => aoAlternar(valor);
+    box.appendChild(btn);
   });
 }
 
-function montarTags() { montarChips("tagsBox", tagsDisponiveis); }
-function montarSintomas() { montarChips("sintomasBox", sintomasDisponiveis); }
-
-function lerMarcados(boxId) {
-  return Array.from(document.querySelectorAll("#" + boxId + " input:checked")).map(i => i.value);
+function alternarTag(valor) {
+  const i = tagsMarcadas.indexOf(valor);
+  if (i >= 0) tagsMarcadas.splice(i, 1); else tagsMarcadas.push(valor);
+  montarTags();
 }
 
-function marcar(boxId, valores) {
-  document.querySelectorAll("#" + boxId + " input").forEach(i => {
-    i.checked = valores.includes(i.value);
-  });
+function alternarSintoma(valor) {
+  const i = sintomasMarcados.indexOf(valor);
+  if (i >= 0) sintomasMarcados.splice(i, 1); else sintomasMarcados.push(valor);
+  montarSintomas();
 }
+
+function montarTags() { montarChips("tagsBox", tagsDisponiveis, tagsMarcadas, alternarTag); }
+function montarSintomas() { montarChips("sintomasBox", sintomasDisponiveis, sintomasMarcados, alternarSintoma); }
 
 function lerFormulario() {
   const f = {};
   CAMPOS_TEXTO.forEach(k => { f[k] = ($(k).value || "").trim(); });
   f.Seed = ($("Seed").value || "").trim();
   f.Status = $("Status").value;
-  f.TagsTom = lerMarcados("tagsBox");
-  f.Tdah_Sintoma = lerMarcados("sintomasBox");
+  f.TagsTom = [...tagsMarcadas];
+  f.Tdah_Sintoma = [...sintomasMarcados];
   return f;
 }
 
@@ -396,13 +412,13 @@ function preencherFormulario(fields) {
 
   const tags = Array.isArray(fields.TagsTom) ? fields.TagsTom : [];
   tags.forEach(t => { if (!tagsDisponiveis.includes(t)) tagsDisponiveis.push(t); });
+  tagsMarcadas = [...tags];
   montarTags();
-  marcar("tagsBox", tags);
 
   const sintomas = Array.isArray(fields.Tdah_Sintoma) ? fields.Tdah_Sintoma : [];
   sintomas.forEach(s => { if (!sintomasDisponiveis.includes(s)) sintomasDisponiveis.push(s); });
+  sintomasMarcados = [...sintomas];
   montarSintomas();
-  marcar("sintomasBox", sintomas);
 }
 
 function limparFormulario() {
@@ -411,8 +427,10 @@ function limparFormulario() {
   $("Seed").value = "";
   $("Idioma").value = "Português (Brasil)";
   $("Status").value = "Rascunho";
-  document.querySelectorAll('#tagsBox input').forEach(i => { i.checked = false; });
-  document.querySelectorAll('#sintomasBox input').forEach(i => { i.checked = false; });
+  tagsMarcadas = [];
+  sintomasMarcados = [];
+  montarTags();
+  montarSintomas();
   $("formTitle").textContent = "Novo personagem";
   renderLista();
   msg("");
@@ -541,24 +559,18 @@ $("limparBtn").onclick = limparFormulario;
 $("addTagBtn").onclick = () => {
   const nova = ($("novaTag").value || "").trim().toLowerCase();
   if (!nova) return;
-  if (!tagsDisponiveis.includes(nova)) {
-    tagsDisponiveis.push(nova);
-    montarTags();
-  }
-  const input = Array.from(document.querySelectorAll('#tagsBox input')).find(i => i.value === nova);
-  if (input) input.checked = true;
+  if (!tagsDisponiveis.includes(nova)) tagsDisponiveis.push(nova);
+  if (!tagsMarcadas.includes(nova)) tagsMarcadas.push(nova);
+  montarTags();
   $("novaTag").value = "";
 };
 
 $("addSintomaBtn").onclick = () => {
   const novo = ($("novoSintoma").value || "").trim().toLowerCase();
   if (!novo) return;
-  if (!sintomasDisponiveis.includes(novo)) {
-    sintomasDisponiveis.push(novo);
-    montarSintomas();
-  }
-  const input = Array.from(document.querySelectorAll('#sintomasBox input')).find(i => i.value === novo);
-  if (input) input.checked = true;
+  if (!sintomasDisponiveis.includes(novo)) sintomasDisponiveis.push(novo);
+  if (!sintomasMarcados.includes(novo)) sintomasMarcados.push(novo);
+  montarSintomas();
   $("novoSintoma").value = "";
 };
 
