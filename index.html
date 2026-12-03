@@ -74,7 +74,6 @@ button.primary { background: var(--accent); color: var(--accent-ink); border-col
 .pitem .nm { font-weight: 700; display: block; }
 .pitem .st { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
 
-/* Chips como botões: clique direto, sem label/input escondido */
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip-btn {
   display: inline-flex; align-items: center; padding: 7px 12px; border-radius: 999px;
@@ -278,6 +277,12 @@ function msg(texto, tipo) {
   el.className = "status-msg" + (tipo ? " " + tipo : "");
 }
 
+function mostrarDiag(texto) {
+  const box = $("diagBox");
+  box.hidden = false;
+  box.textContent = texto;
+}
+
 async function pegarToken() {
   const conta = msalApp.getAllAccounts()[0];
   if (!conta) throw new Error("Faça login primeiro.");
@@ -297,9 +302,7 @@ async function graphGet(url) {
 }
 
 async function verCampos() {
-  const box = $("diagBox");
-  box.hidden = false;
-  box.textContent = "Consultando a lista...";
+  mostrarDiag("Consultando a lista...");
 
   try {
     const data = await graphGet(URL_BASE + "/columns?$select=name,displayName,readOnly,required,text,choice,number");
@@ -314,15 +317,14 @@ async function verCampos() {
       return c.name + "  →  " + c.displayName + "  (" + tipo + ")" + req + ro;
     });
 
-    box.textContent =
+    mostrarDiag(
       "NOMES INTERNOS DOS CAMPOS DA LISTA " + LISTA + "\n" +
       "==========================================\n\n" +
       linhas.join("\n") +
-      "\n\nTotal: " + linhas.length + " campos.";
-
-    console.log("Colunas da lista:", data.value);
+      "\n\nTotal: " + linhas.length + " campos."
+    );
   } catch (e) {
-    box.textContent = "Falha ao consultar: " + (e.message || e);
+    mostrarDiag("Falha ao consultar: " + (e.message || e));
   }
 }
 
@@ -366,7 +368,6 @@ function esc(s) {
   return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
 }
 
-// ===== CHIPS COMO BOTÕES =====
 function montarChips(boxId, lista, selecionados, aoAlternar) {
   const box = $(boxId);
   box.innerHTML = "";
@@ -444,6 +445,19 @@ function selecionar(item) {
   msg("");
 }
 
+// Envia os campos e tenta o formato de coleção simples; se falhar, tenta o tipado.
+async function enviar(token, corpo, metodo, url) {
+  const res = await fetch(url, {
+    method: metodo,
+    headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+    body: JSON.stringify(corpo)
+  });
+  const texto = await res.text();
+  let data = {};
+  try { data = JSON.parse(texto); } catch (e) { data = { raw: texto }; }
+  return { ok: res.ok, status: res.status, data };
+}
+
 async function salvar() {
   const f = lerFormulario();
 
@@ -457,54 +471,48 @@ async function salvar() {
     return;
   }
 
-  const fields = {};
-
+  const base = {};
   CAMPOS_TEXTO.forEach(k => {
     const v = f[k];
-    if (v !== "" && v !== null && v !== undefined) fields[k] = v;
+    if (v !== "" && v !== null && v !== undefined) base[k] = v;
   });
-
-  if (f.Status) fields.Status = f.Status;
-
-  fields.TagsTom = { "@odata.type": "Collection(Edm.String)", results: f.TagsTom || [] };
-  fields.Tdah_Sintoma = { "@odata.type": "Collection(Edm.String)", results: f.Tdah_Sintoma || [] };
-
-  if (f.Seed !== "") fields.Seed = Number(f.Seed);
+  if (f.Status) base.Status = f.Status;
+  if (f.Seed !== "") base.Seed = Number(f.Seed);
 
   msg("Salvando...");
-  console.log("Campos enviados:", JSON.stringify(fields, null, 2));
 
   try {
     const token = await pegarToken();
-    let res;
+    const metodo = itemAtualId ? "PATCH" : "POST";
+    const url = itemAtualId ? `${URL_ITENS}/${itemAtualId}/fields` : URL_ITENS;
 
-    if (itemAtualId) {
-      res = await fetch(`${URL_ITENS}/${itemAtualId}/fields`, {
-        method: "PATCH",
-        headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
-        body: JSON.stringify(fields)
-      });
-    } else {
-      res = await fetch(URL_ITENS, {
-        method: "POST",
-        headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
-        body: JSON.stringify({ fields })
-      });
+    // Tentativa 1: coleções como array simples
+    const corpo1 = {
+      ...base,
+      TagsTom: f.TagsTom,
+      Tdah_Sintoma: f.Tdah_Sintoma
+    };
+    const env1 = itemAtualId ? corpo1 : { fields: corpo1 };
+    let r = await enviar(token, env1, metodo, url);
+
+    // Tentativa 2: coleções tipadas
+    if (!r.ok) {
+      const corpo2 = {
+        ...base,
+        TagsTom: { "@odata.type": "Collection(Edm.String)", results: f.TagsTom },
+        Tdah_Sintoma: { "@odata.type": "Collection(Edm.String)", results: f.Tdah_Sintoma }
+      };
+      const env2 = itemAtualId ? corpo2 : { fields: corpo2 };
+      r = await enviar(token, env2, metodo, url);
     }
 
-    const texto = await res.text();
-    let data = {};
-    try { data = JSON.parse(texto); } catch (e) { data = { raw: texto }; }
-
-    if (!res.ok) {
-      const detalhe = data.error?.message || texto || "(sem detalhe)";
-      msg("Erro " + res.status + ": " + detalhe, "err");
-      $("diagBox").hidden = false;
-      $("diagBox").textContent = "RESPOSTA DO SHAREPOINT:\n\n" + JSON.stringify(data, null, 2);
+    if (!r.ok) {
+      msg("Erro " + r.status + ": " + (r.data.error?.message || "sem detalhe"), "err");
+      mostrarDiag("RESPOSTA DO SHAREPOINT:\n\n" + JSON.stringify(r.data, null, 2));
       return;
     }
 
-    if (!itemAtualId) itemAtualId = data.id;
+    if (!itemAtualId) itemAtualId = r.data.id;
 
     msg("Salvo com sucesso.", "ok");
     await carregarLista();
