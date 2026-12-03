@@ -150,7 +150,7 @@ button.primary { background: var(--accent); color: var(--accent-ink); border-col
         <div class="field">
           <label for="novoSintoma">Novo sintoma</label>
           <div style="display:flex;gap:8px">
-            <input id="novoSintoma" placeholder="Ex.: desatenção">
+            <input id="novoSintoma" placeholder="Ex.: Desatenção">
             <button type="button" id="addSintomaBtn">Adicionar</button>
           </div>
         </div>
@@ -193,7 +193,7 @@ button.primary { background: var(--accent); color: var(--accent-ink); border-col
           <div class="field">
             <label for="novaTag">Nova tag de tom</label>
             <div style="display:flex;gap:8px">
-              <input id="novaTag" placeholder="Ex.: nostálgica">
+              <input id="novaTag" placeholder="Ex.: Nostálgica">
               <button type="button" id="addTagBtn">Adicionar</button>
             </div>
           </div>
@@ -251,13 +251,13 @@ const CAMPOS_TEXTO = [
 ];
 
 const TAGS_PADRAO = [
-  "alegre","calma","confiante","animada","pausada","brava","sussurrada","misteriosa",
-  "dramática","amigável","radialista","didática","formal","carinhosa"
+  "Alegre","Calma","Confiante","Animada","Pausada","Brava","Sussurrada","Misteriosa",
+  "Dramática","Amigável","Radialista","Didática","Formal","Carinhosa"
 ];
 
 const SINTOMAS_PADRAO = [
   "Hiperatividade","Procrastinação","Hiperativo-Impulsivo","Emoção Intensa",
-  "Desorganização","Dispersivo","Hiperfoco"
+  "Desorganização","Dispersivo","Impulsividade","Hiperfoco"
 ];
 
 let tagsDisponiveis = [...TAGS_PADRAO];
@@ -267,7 +267,6 @@ let sintomasMarcados = [];
 let itemAtualId = null;
 let todosItens = [];
 
-// Nomes internos reais, descobertos em tempo de execução.
 let nomeInternoTags = "TagsTom";
 let nomeInternoSintomas = "Tdah_Sintoma";
 
@@ -304,7 +303,6 @@ async function graphGet(url) {
   return JSON.parse(texto);
 }
 
-// Descobre o nome interno real de uma coluna a partir do nome de exibição.
 async function descobrirNomeInterno(displayAlvo) {
   const data = await graphGet(URL_BASE + "/columns?$select=name,displayName");
   const alvo = displayAlvo.toLowerCase().replace(/[\s_]/g, "");
@@ -524,7 +522,6 @@ async function salvar() {
     const url = itemAtualId ? `${URL_ITENS}/${itemAtualId}/fields` : URL_ITENS;
     const env = (obj) => (itemAtualId ? obj : { fields: obj });
 
-    // ETAPA 1: texto + Status
     let r = await enviar(token, env(base), metodo, url);
     log.push("Etapa 1 (texto + Status): " + (r.ok ? "OK" : "FALHOU " + r.status));
     if (!r.ok) {
@@ -536,7 +533,6 @@ async function salvar() {
 
     const urlItem = `${URL_ITENS}/${itemAtualId}/fields`;
 
-    // ETAPA 2: TagsTom usando o nome interno descoberto
     if (f.TagsTom.length > 0) {
       const tentativas = [
         { nome: "coleção tipada", corpo: { [nomeInternoTags]: { "@odata.type": "Collection(Edm.String)", results: f.TagsTom } } },
@@ -556,7 +552,6 @@ async function salvar() {
       }
     }
 
-    // ETAPA 3: Tdah_Sintoma
     if (f.Tdah_Sintoma.length > 0) {
       const tentativas = [
         { nome: "coleção tipada", corpo: { [nomeInternoSintomas]: { "@odata.type": "Collection(Edm.String)", results: f.Tdah_Sintoma } } },
