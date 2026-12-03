@@ -309,7 +309,11 @@ async function verCampos() {
 
     const linhas = (data.value || []).map(c => {
       let tipo = "texto";
-      if (c.choice) tipo = "escolha" + (c.choice.allowMultipleSelections ? " (múltipla)" : " (única)");
+      if (c.choice) {
+        tipo = "escolha" + (c.choice.allowMultipleSelections ? " (múltipla)" : " (única)");
+        const ops = (c.choice.choices || []).join(" | ");
+        if (ops) tipo += "  opções: " + ops;
+      }
       else if (c.number) tipo = "número";
       else if (c.text) tipo = "texto";
       const req = c.required ? " [obrigatório]" : "";
@@ -445,7 +449,6 @@ function selecionar(item) {
   msg("");
 }
 
-// Envia os campos e tenta o formato de coleção simples; se falhar, tenta o tipado.
 async function enviar(token, corpo, metodo, url) {
   const res = await fetch(url, {
     method: metodo,
@@ -458,6 +461,7 @@ async function enviar(token, corpo, metodo, url) {
   return { ok: res.ok, status: res.status, data };
 }
 
+// Salva em etapas para descobrir qual coluna recusa o envio.
 async function salvar() {
   const f = lerFormulario();
 
@@ -480,41 +484,48 @@ async function salvar() {
   if (f.Seed !== "") base.Seed = Number(f.Seed);
 
   msg("Salvando...");
+  const log = [];
 
   try {
     const token = await pegarToken();
     const metodo = itemAtualId ? "PATCH" : "POST";
     const url = itemAtualId ? `${URL_ITENS}/${itemAtualId}/fields` : URL_ITENS;
+    const env = (obj) => (itemAtualId ? obj : { fields: obj });
 
-    // Tentativa 1: coleções como array simples
-    const corpo1 = {
-      ...base,
-      TagsTom: f.TagsTom,
-      Tdah_Sintoma: f.Tdah_Sintoma
-    };
-    const env1 = itemAtualId ? corpo1 : { fields: corpo1 };
-    let r = await enviar(token, env1, metodo, url);
-
-    // Tentativa 2: coleções tipadas
+    // ETAPA 1: só campos de texto e Status
+    let r = await enviar(token, env(base), metodo, url);
+    log.push("Etapa 1 (texto + Status): " + (r.ok ? "OK" : "FALHOU " + r.status));
     if (!r.ok) {
-      const corpo2 = {
-        ...base,
-        TagsTom: { "@odata.type": "Collection(Edm.String)", results: f.TagsTom },
-        Tdah_Sintoma: { "@odata.type": "Collection(Edm.String)", results: f.Tdah_Sintoma }
-      };
-      const env2 = itemAtualId ? corpo2 : { fields: corpo2 };
-      r = await enviar(token, env2, metodo, url);
-    }
-
-    if (!r.ok) {
-      msg("Erro " + r.status + ": " + (r.data.error?.message || "sem detalhe"), "err");
-      mostrarDiag("RESPOSTA DO SHAREPOINT:\n\n" + JSON.stringify(r.data, null, 2));
+      msg("Erro " + r.status + " nos campos de texto.", "err");
+      mostrarDiag("ETAPAS:\n" + log.join("\n") + "\n\nRESPOSTA:\n" + JSON.stringify(r.data, null, 2));
       return;
     }
-
     if (!itemAtualId) itemAtualId = r.data.id;
 
+    // ETAPA 2: TagsTom
+    if (f.TagsTom.length > 0) {
+      r = await enviar(token, { TagsTom: { "@odata.type": "Collection(Edm.String)", results: f.TagsTom } }, "PATCH", `${URL_ITENS}/${itemAtualId}/fields`);
+      log.push("Etapa 2 (TagsTom: " + f.TagsTom.join(", ") + "): " + (r.ok ? "OK" : "FALHOU " + r.status));
+      if (!r.ok) {
+        msg("Erro " + r.status + " na coluna TagsTom.", "err");
+        mostrarDiag("ETAPAS:\n" + log.join("\n") + "\n\nRESPOSTA:\n" + JSON.stringify(r.data, null, 2));
+        return;
+      }
+    }
+
+    // ETAPA 3: Tdah_Sintoma
+    if (f.Tdah_Sintoma.length > 0) {
+      r = await enviar(token, { Tdah_Sintoma: { "@odata.type": "Collection(Edm.String)", results: f.Tdah_Sintoma } }, "PATCH", `${URL_ITENS}/${itemAtualId}/fields`);
+      log.push("Etapa 3 (Tdah_Sintoma: " + f.Tdah_Sintoma.join(", ") + "): " + (r.ok ? "OK" : "FALHOU " + r.status));
+      if (!r.ok) {
+        msg("Erro " + r.status + " na coluna Tdah_Sintoma.", "err");
+        mostrarDiag("ETAPAS:\n" + log.join("\n") + "\n\nRESPOSTA:\n" + JSON.stringify(r.data, null, 2));
+        return;
+      }
+    }
+
     msg("Salvo com sucesso.", "ok");
+    mostrarDiag("ETAPAS:\n" + log.join("\n"));
     await carregarLista();
     $("formTitle").textContent = "Editando: " + f.Nome;
   } catch (e) {
