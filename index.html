@@ -3,12 +3,6 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#1d3a3a">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Personagens">
-<link rel="manifest" href="manifest.json">
-<link rel="apple-touch-icon" href="icon-192.png">
 <title>Ficha de Personagens — Mente Divertida TDAH</title>
 <script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@2.38.3/lib/msal-browser.min.js"></script>
 <style>
@@ -24,92 +18,67 @@
     color-scheme: dark;
   }
 }
-* { -webkit-tap-highlight-color: transparent; }
 body {
   margin: 0; background: var(--paper); color: var(--ink);
-  font: 14px/1.5 "Inter", system-ui, -apple-system, sans-serif;
-  padding: max(12px, env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px))
-           max(12px, env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
-  -webkit-text-size-adjust: 100%;
+  font: 14px/1.5 "Inter", system-ui, sans-serif;
+  padding: 20px max(16px, env(safe-area-inset-left, 0px)) 20px max(16px, env(safe-area-inset-right, 0px));
 }
 h1, h2 { font-family: "Bricolage Grotesque", "Inter", system-ui, sans-serif; margin: 0; }
-h1 { font-size: 22px; letter-spacing: -0.02em; }
+h1 { font-size: 26px; letter-spacing: -0.02em; }
 h2 { font-size: 16px; letter-spacing: -0.01em; }
 .wrap { max-width: 1180px; margin: 0 auto; }
 
 .topbar {
-  display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;
+  display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
   background: var(--card); border: 1px solid var(--line); border-radius: 14px;
-  padding: 12px 14px; margin-bottom: 14px;
+  padding: 14px 18px; margin-bottom: 18px;
 }
-.topbar .who { color: var(--muted); font-size: 12px; word-break: break-all; }
+.topbar .who { color: var(--muted); font-size: 13px; }
 .topbar .who strong { color: var(--ink); }
 
-.grid { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 14px; align-items: start; }
+.grid { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 18px; align-items: start; }
 @media (max-width: 900px) { .grid { grid-template-columns: minmax(0, 1fr); } }
 
-.panel { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; min-width: 0; }
-.panel > h2 { margin-bottom: 12px; }
-.section { border-top: 1px solid var(--line); margin-top: 16px; padding-top: 14px; }
-.field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; min-width: 0; }
+.panel { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px; min-width: 0; }
+.panel > h2 { margin-bottom: 14px; }
+.section { border-top: 1px solid var(--line); margin-top: 18px; padding-top: 16px; }
+.field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; min-width: 0; }
 .field label { font-weight: 600; font-size: 13px; }
 .field .hint { color: var(--muted); font-size: 12px; }
 input, textarea, select {
-  font: inherit; font-size: 16px; color: var(--ink); background: var(--paper);
-  border: 1px solid var(--line); border-radius: 10px; padding: 10px 11px;
+  font: inherit; color: var(--ink); background: var(--paper);
+  border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px;
   width: 100%; box-sizing: border-box;
 }
-textarea { min-height: 68px; resize: vertical; }
+textarea { min-height: 70px; resize: vertical; }
 input:focus-visible, textarea:focus-visible, select:focus-visible, button:focus-visible {
   outline: 2px solid var(--accent); outline-offset: 2px;
 }
-.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-@media (max-width: 480px) { .row2 { grid-template-columns: 1fr; } }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 420px) { .row2 { grid-template-columns: 1fr; } }
 
 button {
   font: inherit; font-weight: 600; cursor: pointer; border-radius: 10px;
-  padding: 10px 14px; border: 1px solid var(--line); background: var(--card); color: var(--ink);
-  min-height: 42px;
+  padding: 9px 14px; border: 1px solid var(--line); background: var(--card); color: var(--ink);
 }
 button.primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 
-/* Foto de rosto ao lado do nome */
-.face-row { display: flex; gap: 12px; align-items: flex-start; }
-.face-box {
-  flex: 0 0 auto; width: 84px; height: 84px; border-radius: 12px;
-  border: 1px solid var(--line); background: var(--paper);
-  display: flex; align-items: center; justify-content: center;
-  overflow: hidden; color: var(--muted); font-size: 11px; text-align: center;
-}
-.face-box img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.face-fields { flex: 1 1 auto; min-width: 0; }
-
-.list-box { max-height: 60vh; overflow-y: auto; margin-top: 10px; -webkit-overflow-scrolling: touch; }
-@media (max-width: 900px) { .list-box { max-height: 40vh; } }
+.list-box { max-height: 70vh; overflow-y: auto; margin-top: 10px; }
 .pitem {
-  display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
-  padding: 8px 10px; margin-bottom: 6px; border-radius: 10px;
-  border: 1px solid var(--line); background: var(--paper); cursor: pointer;
+  display: block; width: 100%; text-align: left; padding: 10px 12px; margin-bottom: 6px;
+  border-radius: 10px; border: 1px solid var(--line); background: var(--paper); cursor: pointer;
 }
 .pitem:hover { filter: brightness(.97); }
 .pitem.active { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: var(--card); }
-.pitem .avatar {
-  flex: 0 0 auto; width: 40px; height: 40px; border-radius: 50%;
-  background: var(--soft); overflow: hidden; display: flex; align-items: center; justify-content: center;
-  font-weight: 700; font-size: 15px; color: var(--muted);
-}
-.pitem .avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.pitem .info { min-width: 0; }
-.pitem .nm { font-weight: 700; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pitem .st { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+.pitem .nm { font-weight: 700; display: block; }
+.pitem .st { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
 
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip-btn {
-  display: inline-flex; align-items: center; padding: 8px 13px; border-radius: 999px;
+  display: inline-flex; align-items: center; padding: 7px 12px; border-radius: 999px;
   border: 1px solid var(--line); background: var(--paper); color: var(--ink);
   cursor: pointer; font-size: 13px; font-weight: 500; user-select: none;
-  min-height: 38px;
   transition: background .12s, color .12s, border-color .12s;
 }
 .chip-btn:hover { border-color: var(--accent); }
@@ -125,7 +94,7 @@ button.primary { background: var(--accent); color: var(--accent-ink); border-col
 .diag {
   background: var(--paper); border: 1px dashed var(--line); border-radius: 12px;
   padding: 12px; margin-top: 12px; font-family: ui-monospace, monospace;
-  font-size: 11px; white-space: pre-wrap; word-break: break-word;
+  font-size: 12px; white-space: pre-wrap; word-break: break-word;
   max-height: 320px; overflow: auto;
 }
 </style>
@@ -168,30 +137,20 @@ button.primary { background: var(--accent); color: var(--accent-ink); border-col
       <div class="diag" id="diagBox" hidden></div>
 
       <form id="form" autocomplete="off">
-        <div class="face-row">
-          <div class="face-box" id="faceBox">Sem foto</div>
-          <div class="face-fields">
-            <div class="row2">
-              <div class="field"><label for="Nome">Nome</label><input id="Nome"></div>
-              <div class="field"><label for="Idade">Idade</label><input id="Idade"></div>
-            </div>
-            <div class="field">
-              <label for="FotoURL">URL da foto</label>
-              <input id="FotoURL" placeholder="https://...">
-              <span class="hint">Cole o endereço de uma imagem hospedada.</span>
-            </div>
-          </div>
+        <div class="row2">
+          <div class="field"><label for="Nome">Nome</label><input id="Nome"></div>
+          <div class="field"><label for="Idade">Idade</label><input id="Idade"></div>
         </div>
 
         <div class="field">
           <label>Sintomas de TDAH</label>
           <div class="chips" id="sintomasBox"></div>
-          <span class="hint">Clique para marcar ou desmarcar.</span>
+          <span class="hint">Clique para marcar ou desmarcar. Para criar um sintoma novo, use o campo abaixo.</span>
         </div>
         <div class="field">
           <label for="novoSintoma">Novo sintoma</label>
           <div style="display:flex;gap:8px">
-            <input id="novoSintoma" placeholder="Ex.: Desatenção">
+            <input id="novoSintoma" placeholder="Ex.: desatenção">
             <button type="button" id="addSintomaBtn">Adicionar</button>
           </div>
         </div>
@@ -229,12 +188,12 @@ button.primary { background: var(--accent); color: var(--accent-ink); border-col
           <div class="field">
             <label>Tags de tom</label>
             <div class="chips" id="tagsBox"></div>
-            <span class="hint">Clique para marcar ou desmarcar.</span>
+            <span class="hint">Clique para marcar ou desmarcar. Para criar uma tag nova, use o campo abaixo.</span>
           </div>
           <div class="field">
             <label for="novaTag">Nova tag de tom</label>
             <div style="display:flex;gap:8px">
-              <input id="novaTag" placeholder="Ex.: Nostálgica">
+              <input id="novaTag" placeholder="Ex.: nostálgica">
               <button type="button" id="addTagBtn">Adicionar</button>
             </div>
           </div>
@@ -258,7 +217,7 @@ button.primary { background: var(--accent); color: var(--accent-ink); border-col
           </div>
         </div>
 
-        <div class="actions" style="margin-top:16px">
+        <div class="actions" style="margin-top:18px">
           <button type="button" class="primary" id="salvarBtn">Salvar</button>
           <button type="button" id="excluirBtn">Excluir</button>
           <button type="button" id="limparBtn">Limpar formulário</button>
@@ -285,10 +244,6 @@ const SITE_ID = "magnoapp.sharepoint.com,ba8f2ec5-aee8-4a5c-ba89-533265b0d479,e1
 const LISTA   = "Personagens";
 const SCOPES  = ["Sites.ReadWrite.All", "Files.ReadWrite.All"];
 
-const CAMPO_TAGS_TEXTO     = "TagsTomTexto";
-const CAMPO_SINTOMAS_TEXTO = "SintomasTexto";
-const CAMPO_FOTO           = "FotoURL";
-
 const CAMPOS_TEXTO = [
   "Nome","Idade","Profissao","Perfil","Visual","Mensagem","PublicoAlvo","Superpoder",
   "FraseEfeito","PromptVisualEN","PromptNegativoEN","Modelo","TomVoz","Idioma",
@@ -296,13 +251,14 @@ const CAMPOS_TEXTO = [
 ];
 
 const TAGS_PADRAO = [
-  "Alegre","Calma","Confiante","Animada","Pausada","Brava","Sussurrada","Misteriosa",
-  "Dramática","Amigável","Radialista","Didática","Formal","Carinhosa"
+  "alegre","calma","confiante","animada","pausada","brava","sussurrada","misteriosa",
+  "dramática","amigável","radialista","didática","formal","carinhosa"
 ];
 
 const SINTOMAS_PADRAO = [
-  "Hiperatividade","Procrastinação","Hiperativo-Impulsivo","Emoção Intensa",
-  "Desorganização","Dispersivo","Impulsividade","Hiperfoco"
+  "desatenção","hiperatividade","impulsividade","desorganização","procrastinação",
+  "distração fácil","esquecimento","inquietação","dificuldade de foco",
+  "perda de objetos","interrupção de fala","agitação motora"
 ];
 
 let tagsDisponiveis = [...TAGS_PADRAO];
@@ -345,32 +301,6 @@ async function graphGet(url) {
   return JSON.parse(texto);
 }
 
-function separar(valor) {
-  if (!valor) return [];
-  if (Array.isArray(valor)) return valor;
-  return String(valor).split(";").map(s => s.trim()).filter(Boolean);
-}
-
-// Extrai a URL de um campo Hiperlink ou Imagem do Graph
-function lerUrlFoto(valor) {
-  if (!valor) return "";
-  if (typeof valor === "string") return valor;
-  if (typeof valor === "object") {
-    if (valor.url) return valor.url;
-    if (valor.Url) return valor.Url;
-  }
-  return "";
-}
-
-function atualizarFace(url) {
-  const box = $("faceBox");
-  if (url) {
-    box.innerHTML = '<img src="' + esc(url) + '" alt="Foto do personagem" onerror="this.parentNode.textContent=\'Erro na foto\'">';
-  } else {
-    box.textContent = "Sem foto";
-  }
-}
-
 async function verCampos() {
   mostrarDiag("Consultando a lista...");
 
@@ -387,14 +317,11 @@ async function verCampos() {
       return c.name + "  →  " + c.displayName + "  (" + tipo + ")" + req + ro;
     });
 
-    const temFoto = (data.value || []).some(c => c.name === CAMPO_FOTO);
-
     mostrarDiag(
-      "CAMPOS DA LISTA " + LISTA + "\n" +
+      "NOMES INTERNOS DOS CAMPOS DA LISTA " + LISTA + "\n" +
       "==========================================\n\n" +
       linhas.join("\n") +
-      "\n\nTotal: " + linhas.length + " campos." +
-      "\n\nColuna de foto (" + CAMPO_FOTO + "): " + (temFoto ? "existe" : "NÃO EXISTE")
+      "\n\nTotal: " + linhas.length + " campos."
     );
   } catch (e) {
     mostrarDiag("Falha ao consultar: " + (e.message || e));
@@ -426,28 +353,19 @@ function renderLista() {
 
   $("lista").innerHTML = "";
   filtrados.forEach(it => {
-    const nome = it.fields.Nome || it.fields.Title || "(sem nome)";
-    const foto = lerUrlFoto(it.fields[CAMPO_FOTO]);
-    const inicial = (nome || "?").trim().charAt(0).toUpperCase();
-
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "pitem" + (String(it.id) === String(itemAtualId) ? " active" : "");
     btn.innerHTML =
-      '<span class="avatar">' +
-        (foto ? '<img src="' + esc(foto) + '" alt="" onerror="this.parentNode.textContent=\'' + esc(inicial) + '\'">' : esc(inicial)) +
-      '</span>' +
-      '<span class="info">' +
-        '<span class="nm">' + esc(nome) + '</span>' +
-        '<span class="st">' + esc(it.fields.Status || "Rascunho") + '</span>' +
-      '</span>';
+      '<span class="nm">' + esc(it.fields.Nome || it.fields.Title || "(sem nome)") + '</span>' +
+      '<span class="st">' + esc(it.fields.Status || "Rascunho") + '</span>';
     btn.onclick = () => selecionar(it);
     $("lista").appendChild(btn);
   });
 }
 
 function esc(s) {
-  return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+  return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
 }
 
 function montarChips(boxId, lista, selecionados, aoAlternar) {
@@ -483,7 +401,6 @@ function lerFormulario() {
   CAMPOS_TEXTO.forEach(k => { f[k] = ($(k).value || "").trim(); });
   f.Seed = ($("Seed").value || "").trim();
   f.Status = $("Status").value;
-  f.FotoURL = ($("FotoURL").value || "").trim();
   f.TagsTom = [...tagsMarcadas];
   f.Tdah_Sintoma = [...sintomasMarcados];
   return f;
@@ -494,16 +411,12 @@ function preencherFormulario(fields) {
   $("Seed").value = fields.Seed != null ? String(fields.Seed) : "";
   $("Status").value = fields.Status || "Rascunho";
 
-  const foto = lerUrlFoto(fields[CAMPO_FOTO]);
-  $("FotoURL").value = foto;
-  atualizarFace(foto);
-
-  const tags = separar(fields[CAMPO_TAGS_TEXTO]);
+  const tags = Array.isArray(fields.TagsTom) ? fields.TagsTom : [];
   tags.forEach(t => { if (!tagsDisponiveis.includes(t)) tagsDisponiveis.push(t); });
   tagsMarcadas = [...tags];
   montarTags();
 
-  const sintomas = separar(fields[CAMPO_SINTOMAS_TEXTO]);
+  const sintomas = Array.isArray(fields.Tdah_Sintoma) ? fields.Tdah_Sintoma : [];
   sintomas.forEach(s => { if (!sintomasDisponiveis.includes(s)) sintomasDisponiveis.push(s); });
   sintomasMarcados = [...sintomas];
   montarSintomas();
@@ -515,8 +428,6 @@ function limparFormulario() {
   $("Seed").value = "";
   $("Idioma").value = "Português (Brasil)";
   $("Status").value = "Rascunho";
-  $("FotoURL").value = "";
-  atualizarFace("");
   tagsMarcadas = [];
   sintomasMarcados = [];
   montarTags();
@@ -532,9 +443,9 @@ function selecionar(item) {
   $("formTitle").textContent = "Editando: " + (item.fields.Nome || item.fields.Title || "(sem nome)");
   renderLista();
   msg("");
-  window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
+// Envia os campos e tenta o formato de coleção simples; se falhar, tenta o tipado.
 async function enviar(token, corpo, metodo, url) {
   const res = await fetch(url, {
     method: metodo,
@@ -560,21 +471,13 @@ async function salvar() {
     return;
   }
 
-  const fields = {};
+  const base = {};
   CAMPOS_TEXTO.forEach(k => {
     const v = f[k];
-    if (v !== "" && v !== null && v !== undefined) fields[k] = v;
+    if (v !== "" && v !== null && v !== undefined) base[k] = v;
   });
-  if (f.Status) fields.Status = f.Status;
-  if (f.Seed !== "") fields.Seed = Number(f.Seed);
-
-  fields[CAMPO_TAGS_TEXTO] = f.TagsTom.join("; ");
-  fields[CAMPO_SINTOMAS_TEXTO] = f.Tdah_Sintoma.join("; ");
-
-  // Hiperlink ou Imagem: objeto com Url e Description
-  if (f.FotoURL) {
-    fields[CAMPO_FOTO] = { Url: f.FotoURL, Description: "Foto de " + f.Nome };
-  }
+  if (f.Status) base.Status = f.Status;
+  if (f.Seed !== "") base.Seed = Number(f.Seed);
 
   msg("Salvando...");
 
@@ -582,9 +485,26 @@ async function salvar() {
     const token = await pegarToken();
     const metodo = itemAtualId ? "PATCH" : "POST";
     const url = itemAtualId ? `${URL_ITENS}/${itemAtualId}/fields` : URL_ITENS;
-    const corpo = itemAtualId ? fields : { fields };
 
-    const r = await enviar(token, corpo, metodo, url);
+    // Tentativa 1: coleções como array simples
+    const corpo1 = {
+      ...base,
+      TagsTom: f.TagsTom,
+      Tdah_Sintoma: f.Tdah_Sintoma
+    };
+    const env1 = itemAtualId ? corpo1 : { fields: corpo1 };
+    let r = await enviar(token, env1, metodo, url);
+
+    // Tentativa 2: coleções tipadas
+    if (!r.ok) {
+      const corpo2 = {
+        ...base,
+        TagsTom: { "@odata.type": "Collection(Edm.String)", results: f.TagsTom },
+        Tdah_Sintoma: { "@odata.type": "Collection(Edm.String)", results: f.Tdah_Sintoma }
+      };
+      const env2 = itemAtualId ? corpo2 : { fields: corpo2 };
+      r = await enviar(token, env2, metodo, url);
+    }
 
     if (!r.ok) {
       msg("Erro " + r.status + ": " + (r.data.error?.message || "sem detalhe"), "err");
@@ -644,10 +564,8 @@ $("salvarBtn").onclick = salvar;
 $("excluirBtn").onclick = excluir;
 $("limparBtn").onclick = limparFormulario;
 
-$("FotoURL").oninput = () => atualizarFace(($("FotoURL").value || "").trim());
-
 $("addTagBtn").onclick = () => {
-  const nova = ($("novaTag").value || "").trim();
+  const nova = ($("novaTag").value || "").trim().toLowerCase();
   if (!nova) return;
   if (!tagsDisponiveis.includes(nova)) tagsDisponiveis.push(nova);
   if (!tagsMarcadas.includes(nova)) tagsMarcadas.push(nova);
@@ -656,7 +574,7 @@ $("addTagBtn").onclick = () => {
 };
 
 $("addSintomaBtn").onclick = () => {
-  const novo = ($("novoSintoma").value || "").trim();
+  const novo = ($("novoSintoma").value || "").trim().toLowerCase();
   if (!novo) return;
   if (!sintomasDisponiveis.includes(novo)) sintomasDisponiveis.push(novo);
   if (!sintomasMarcados.includes(novo)) sintomasMarcados.push(novo);
