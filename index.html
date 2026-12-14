@@ -85,7 +85,7 @@ button.primary{background:var(--accent);color:var(--accent-ink);border-color:tra
     </section>
 
     <section class="panel">
-      <h2 id="formTitle">Dados do personagem</h2>
+      <h2 id="formTitle">Novo personagem</h2>
       <div class="diag" id="diagBox" hidden></div>
 
       <div class="import-box">
@@ -260,10 +260,10 @@ async function graphGet(url){
   return JSON.parse(txt);
 }
 
-/* rascunho */
+/* ---------- rascunho (guarda também o vínculo com o item) ---------- */
 function salvarRascunho(){
   try{
-    const d={modo:itemAtualId?"edicao":"novo",id:itemAtualId};
+    const d={itemId:itemAtualId};
     CAMPOS.forEach(k=>d[k]=$(k).value);
     d.Seed=$("Seed").value; d.Status=$("Status").value;
     d[F_TAGS]=tagsMarcadas.join("; "); d[F_SINTOMAS]=sintomasMarcados.join("; ");
@@ -277,14 +277,18 @@ function aplicarRascunho(){
   CAMPOS.forEach(k=>{if(d[k]!==undefined)$(k).value=d[k]});
   $("Seed").value=d.Seed||""; $("Status").value=d.Status||"Rascunho";
   $("FotoURL").value=d.__foto||""; atualizarFace(d.__foto||"");
+  if(d.itemId) itemAtualId=d.itemId;
   tagsMarcadas=separar(d[F_TAGS]); sintomasMarcados=separar(d[F_SINTOMAS]);
   montarTags(); montarSintomas();
+  $("formTitle").textContent = itemAtualId
+    ? "Editando: "+($("Nome").value||"(sem nome)")
+    : "Novo personagem";
   msg("Rascunho não salvo foi restaurado. Revise e clique em Salvar.","ok");
   return true;
 }
 function apagarRascunho(){localStorage.removeItem(CHAVE)}
 
-/* chips */
+/* ---------- chips ---------- */
 function montarChips(boxId,lista,sel,fn){
   const box=$(boxId);box.innerHTML="";
   lista.forEach(v=>{
@@ -305,7 +309,7 @@ function atualizarFace(url){
   else box.textContent="Sem foto";
 }
 
-/* ver campos */
+/* ---------- diagnóstico ---------- */
 async function verCampos(){
   diag("Consultando a lista...");
   try{
@@ -327,7 +331,7 @@ async function verCampos(){
   }catch(e){diag("Falha ao consultar: "+(e.message||e))}
 }
 
-/* lista */
+/* ---------- lista ---------- */
 async function carregarLista(){
   if(!msalApp.getAllAccounts().length)return;
   $("lista").innerHTML='<div style="color:var(--muted);font-size:12px">Carregando...</div>';
@@ -357,8 +361,31 @@ function renderLista(){
   });
 }
 
-/* importar ficha */
-function importarFicha(){
+/* ---------- busca de duplicata por nome ---------- */
+async function encontrarPorNome(nome){
+  const alvo=String(nome||"").trim().toLowerCase();
+  if(!alvo)return null;
+  // 1) tenta no cache local
+  let achado=todosItens.find(it=>{
+    const n=(it.fields.Nome||it.fields.Title||"").trim().toLowerCase();
+    return n===alvo;
+  });
+  if(achado)return achado;
+  // 2) recarrega e tenta de novo
+  try{
+    const data=await graphGet(URL_ITENS+"?expand=fields&$top=200");
+    todosItens=(data.value||[]).map(it=>({id:it.id,fields:it.fields||{}}));
+    achado=todosItens.find(it=>{
+      const n=(it.fields.Nome||it.fields.Title||"").trim().toLowerCase();
+      return n===alvo;
+    });
+    renderLista();
+  }catch(e){}
+  return achado||null;
+}
+
+/* ---------- importar ficha ---------- */
+async function importarFicha(){
   const txt=($("fichaJson").value||"").trim();
   if(!txt){msg("Cole o JSON da ficha primeiro.","err");return}
   let o;try{o=JSON.parse(txt)}catch(e){msg("JSON inválido: verifique aspas e chaves.","err");return}
@@ -372,13 +399,27 @@ function importarFicha(){
   const sin=separar(o[F_SINTOMAS]??o.Tdah_Sintoma);
   sin.forEach(s=>{if(!sintomasDisponiveis.includes(s))sintomasDisponiveis.push(s)});
   sintomasMarcados=sin.slice();montarSintomas();
+
+  // verifica se já existe personagem com esse nome
+  itemAtualId=null;
+  const nome=$("Nome").value.trim();
+  if(nome){
+    msg("Verificando se o personagem já existe...");
+    const existente=await encontrarPorNome(nome);
+    if(existente){
+      itemAtualId=existente.id;
+      msg("Personagem já existe. Ao salvar, os dados serão atualizados neste registro.","ok");
+      $("formTitle").textContent="Editando: "+nome;
+    }else{
+      $("formTitle").textContent="Novo personagem (ficha importada)";
+      msg("Ficha carregada. Revise e clique em Salvar.","ok");
+    }
+  }
   salvarRascunho();
-  $("formTitle").textContent="Novo personagem (ficha importada)";
-  msg("Ficha carregada e preservada no rascunho. Revise e clique em Salvar.","ok");
   window.scrollTo({top:0,behavior:"smooth"});
 }
 
-/* formulário */
+/* ---------- formulário ---------- */
 function lerFormulario(){
   const f={};CAMPOS.forEach(k=>f[k]=($(k).value||"").trim());
   f.Seed=($("Seed").value||"").trim();f.Status=$("Status").value;
@@ -405,12 +446,12 @@ function limparFormulario(){
   HIPERLINKS.forEach(k=>{$(k).value=""});
   $("Seed").value="";$("Idioma").value="Português (Brasil)";$("Status").value="Rascunho";
   atualizarFace("");tagsMarcadas=[];sintomasMarcados=[];montarTags();montarSintomas();
-  apagarRascunho();$("formTitle").textContent="Novo personagem";renderLista();msg("");
+  apagarRascunho();$("formTitle").textContent="Novo personagem";renderLista();
 }
 function selecionar(item){
   itemAtualId=item.id;preencherFormulario(item.fields);
   $("formTitle").textContent="Editando: "+(item.fields.Nome||item.fields.Title||"(sem nome)");
-  renderLista();msg("");window.scrollTo({top:0,behavior:"smooth"});
+  renderLista();msg("");salvarRascunho();window.scrollTo({top:0,behavior:"smooth"});
 }
 
 async function enviar(token,corpo,metodo,url){
@@ -422,7 +463,6 @@ async function enviar(token,corpo,metodo,url){
   return {ok:res.ok,status:res.status,data};
 }
 
-/* ===== NOVO: checagem de limites antes de enviar ===== */
 async function checarLimites(fields){
   const data=await graphGet(URL_BASE+"/columns?$select=name,text,choice,number");
   const mapa={};(data.value||[]).forEach(c=>mapa[c.name]=c);
@@ -433,7 +473,7 @@ async function checarLimites(fields){
     const v=fields[k];
     if(typeof v!=="string")return;
     if(c.text&&!c.text.allowMultipleLines&&v.length>255){
-      problemas.push(k+" — "+v.length+" caracteres em coluna de UMA linha (limite 255). Mude a coluna para Várias linhas.");
+      problemas.push(k+" — "+v.length+" caracteres em coluna de UMA linha (limite 255). Mude para Várias linhas.");
     }
   });
   return problemas;
@@ -452,6 +492,7 @@ async function salvar(){
   fields[F_SINTOMAS]=f.Tdah_Sintoma.join("; ");
 
   msg("Verificando campos...");
+  const log=[];
 
   try{
     const token=await pegarToken();
@@ -462,6 +503,16 @@ async function salvar(){
       diag("PROBLEMAS DE ESTRUTURA:\n\n- "+problemas.join("\n- "));
       salvarRascunho();
       return;
+    }
+
+    // sem vínculo? procura personagem com o mesmo nome e atualiza em vez de duplicar
+    if(!itemAtualId){
+      msg("Procurando personagem com o mesmo nome...");
+      const existente=await encontrarPorNome(f.Nome);
+      if(existente){
+        itemAtualId=existente.id;
+        log.push("Registro existente encontrado (id "+existente.id+"): será atualizado");
+      }
     }
 
     const metodo=itemAtualId?"PATCH":"POST";
@@ -477,13 +528,13 @@ async function salvar(){
       return extra;
     };
 
-    msg("Salvando...");const log=[];
+    msg("Salvando...");
 
     let r=await enviar(token,env({...fields,...comHiper(true)}),metodo,url);
-    log.push("Hiperlinks como objeto: "+(r.ok?"OK":"FALHOU "+r.status));
+    log.push((metodo==="PATCH"?"Atualizar":"Criar")+" com hiperlinks como objeto: "+(r.ok?"OK":"FALHOU "+r.status));
     if(!r.ok){
       r=await enviar(token,env({...fields,...comHiper(false)}),metodo,url);
-      log.push("Hiperlinks como texto: "+(r.ok?"OK":"FALHOU "+r.status));
+      log.push("Com hiperlinks como texto: "+(r.ok?"OK":"FALHOU "+r.status));
     }
     if(!r.ok){
       r=await enviar(token,env(fields),metodo,url);
@@ -491,18 +542,29 @@ async function salvar(){
     }
     if(!r.ok){
       const d=r.data?.error?.innerError?.message||r.data?.error?.message||"sem detalhe";
-      msg("Erro "+r.status+": "+d+" — formulário preservado no rascunho.","err");
+      msg("Erro "+r.status+": "+d+" — formulário preservado.","err");
       diag("ETAPAS:\n"+log.join("\n")+"\n\nRESPOSTA:\n"+JSON.stringify(r.data,null,2));
       salvarRascunho();
       return;
     }
 
-    if(!itemAtualId)itemAtualId=r.data.id;
+    if(metodo==="POST"&&r.data?.id)itemAtualId=r.data.id;
+
+    const nomeSalvo=f.Nome;
     apagarRascunho();
-    msg("Salvo com sucesso.","ok");
-    diag("ETAPAS:\n"+log.join("\n"));
     await carregarLista();
-    $("formTitle").textContent="Editando: "+f.Nome;
+
+    // formulário volta ao estado inicial, como se tivesse fechado
+    CAMPOS.forEach(k=>{$(k).value=""});
+    HIPERLINKS.forEach(k=>{$(k).value=""});
+    $("Seed").value="";$("Idioma").value="Português (Brasil)";$("Status").value="Rascunho";
+    atualizarFace("");tagsMarcadas=[];sintomasMarcados=[];montarTags();montarSintomas();
+    itemAtualId=null;
+    $("formTitle").textContent="Novo personagem";
+
+    msg("Salvo com sucesso: "+nomeSalvo+". Formulário liberado para o próximo personagem.","ok");
+    diag("ETAPAS:\n"+log.join("\n"));
+    window.scrollTo({top:0,behavior:"smooth"});
   }catch(e){
     msg("Falha ao salvar: "+(e.message||e)+" — o formulário foi preservado.","err");
     salvarRascunho();
@@ -524,13 +586,13 @@ async function excluir(){
 
 $("loginBtn").onclick=()=>msalApp.loginRedirect({scopes:SCOPES}).catch(e=>msg("Erro no login: "+e.message,"err"));
 $("logoutBtn").onclick=()=>msalApp.logoutRedirect();
-$("novoBtn").onclick=limparFormulario;
+$("novoBtn").onclick=()=>{limparFormulario();msg("")};
 $("recarregarBtn").onclick=carregarLista;
 $("diagBtn").onclick=verCampos;
 $("busca").oninput=renderLista;
 $("salvarBtn").onclick=salvar;
 $("excluirBtn").onclick=excluir;
-$("limparBtn").onclick=limparFormulario;
+$("limparBtn").onclick=()=>{limparFormulario();msg("")};
 $("importarBtn").onclick=importarFicha;
 $("fecharImportBtn").onclick=()=>{$("fichaJson").closest(".import-box").hidden=true};
 $("FotoURL").oninput=()=>atualizarFace($("FotoURL").value);
