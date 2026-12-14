@@ -36,9 +36,10 @@ button{font:inherit;font-weight:600;cursor:pointer;border-radius:10px;padding:10
 button.primary{background:var(--accent);color:var(--accent-ink);border-color:transparent}
 .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .face-row{display:flex;gap:12px;align-items:flex-start}
-.face-box{flex:0 0 auto;width:84px;height:84px;border-radius:12px;border:1px solid var(--line);background:var(--paper);display:flex;align-items:center;justify-content:center;overflow:hidden;color:var(--muted);font-size:11px;text-align:center}
+.face-box{flex:0 0 auto;width:96px;height:96px;border-radius:12px;border:1px solid var(--line);background:var(--paper);display:flex;align-items:center;justify-content:center;overflow:hidden;color:var(--muted);font-size:11px;text-align:center}
 .face-box img{width:100%;height:100%;object-fit:cover;display:block}
 .face-fields{flex:1 1 auto;min-width:0}
+.face-buttons{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
 .list-box{max-height:60vh;overflow-y:auto;margin-top:10px;-webkit-overflow-scrolling:touch}
 @media (max-width:900px){.list-box{max-height:40vh}}
 .pitem{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:8px 10px;margin-bottom:6px;border-radius:10px;border:1px solid var(--line);background:var(--paper);cursor:pointer}
@@ -126,12 +127,19 @@ button.primary{background:var(--accent);color:var(--accent-ink);border-color:tra
                 <div class="field"><label for="Nome">Nome</label><input id="Nome"></div>
                 <div class="field"><label for="Idade">Idade</label><input id="Idade"></div>
               </div>
-              <div class="field">
-                <label for="FotoURL">URL da foto</label>
-                <input id="FotoURL" placeholder="https://...">
-                <span class="hint">Cole apenas o endereço, sem aspas.</span>
+              <div class="face-buttons">
+                <button type="button" class="primary" id="fotoBtn">Escolher foto</button>
+                <button type="button" id="removerFotoBtn">Remover foto</button>
               </div>
+              <input type="file" id="fotoInput" accept="image/*" hidden>
+              <span class="hint" id="fotoStatus">Envie a imagem do rosto direto do celular ou do computador.</span>
             </div>
+          </div>
+
+          <div class="field" style="margin-top:12px">
+            <label for="FotoURL">Ou cole um link externo</label>
+            <input id="FotoURL" placeholder="https://...">
+            <span class="hint">Opcional. Use apenas se a imagem já estiver publicada na web.</span>
           </div>
 
           <div class="field"><label for="Profissao">Profissão</label><textarea id="Profissao"></textarea></div>
@@ -236,6 +244,7 @@ const LISTA="Personagens";
 const SCOPES=["Sites.ReadWrite.All","Files.ReadWrite.All"];
 
 const F_TAGS="TagsTomTexto",F_SINTOMAS="SintomasTexto";
+const F_FOTOPATH="FotoPath";
 const HIPERLINKS=["FotoURL","RefBaseURL","RefComplementoURL","PastaVisual"];
 const CAMPOS=["Nome","Idade","Profissao","Perfil","Visual","Mensagem","PublicoAlvo","Superpoder",
 "FraseEfeito","PromptVisualEN","PromptNegativoEN","Modelo","TomVoz","Idioma","VozPersonagem",
@@ -246,34 +255,29 @@ const SINTOMAS_PADRAO=["Hiperatividade","Procrastinação","Hiperativo-Impulsivo
 
 let tagsDisponiveis=[...TAGS_PADRAO],sintomasDisponiveis=[...SINTOMAS_PADRAO];
 let tagsMarcadas=[],sintomasMarcados=[],itemAtualId=null,todosItens=[],ultimoSalvoId=null;
+let fotoPathAtual="";
 
 const msalApp=new msal.PublicClientApplication(CFG);
 const $=id=>document.getElementById(id);
 const CHAVE="fichaPersonagemRascunho";
 const CHAVE_MAPA="mapaPersonagens";
+const cacheFotos=new Map();
 
 function msg(t,tipo){const e=$("msg");e.textContent=t||"";e.className="status-msg"+(tipo?" "+tipo:"")}
+function fotoStatus(t,tipo){const e=$("fotoStatus");e.textContent=t||"";e.style.color=tipo==="err"?"#b3261e":tipo==="ok"?"#1b6b3a":""}
 function diag(t){const b=$("diagBox");if(!t){b.hidden=true;b.textContent="";return}b.hidden=false;b.textContent=t}
 function esc(s){return String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;")}
 function separar(v){if(!v)return[];if(Array.isArray(v))return v.map(x=>String(x).trim()).filter(Boolean);return String(v).split(";").map(s=>s.trim()).filter(Boolean)}
 function limparUrl(v){if(!v)return"";return String(v).replace(/&quot;/g,"").replace(/%22/g,"").replace(/["'\s]/g,"").trim()}
 function lerUrl(v){if(!v)return"";if(typeof v==="string")return limparUrl(v);if(typeof v==="object")return limparUrl(v.url||v.Url||"");return""}
-
 function norm(s){return String(s??"").trim().toLowerCase()
   .normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/\s+/g," ")}
+function slug(s){return norm(s).replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"personagem"}
 
-/* cadastro local nome -> id */
+/* mapa nome -> id */
 function lerMapa(){try{return JSON.parse(localStorage.getItem(CHAVE_MAPA)||"{}")}catch(e){return{}}}
-function gravarMapa(nome,id){
-  if(!nome||!id)return;
-  const m=lerMapa();m[norm(nome)]=String(id);
-  localStorage.setItem(CHAVE_MAPA,JSON.stringify(m));
-}
-function removerDoMapa(id){
-  const m=lerMapa();let mudou=false;
-  Object.keys(m).forEach(k=>{if(String(m[k])===String(id)){delete m[k];mudou=true}});
-  if(mudou)localStorage.setItem(CHAVE_MAPA,JSON.stringify(m));
-}
+function gravarMapa(nome,id){if(!nome||!id)return;const m=lerMapa();m[norm(nome)]=String(id);localStorage.setItem(CHAVE_MAPA,JSON.stringify(m))}
+function removerDoMapa(id){const m=lerMapa();let mudou=false;Object.keys(m).forEach(k=>{if(String(m[k])===String(id)){delete m[k];mudou=true}});if(mudou)localStorage.setItem(CHAVE_MAPA,JSON.stringify(m))}
 
 async function pegarToken(){
   const c=msalApp.getAllAccounts()[0];
@@ -283,6 +287,7 @@ async function pegarToken(){
 }
 const URL_BASE=`https://graph.microsoft.com/v1.0/sites/${SITE_ID}/lists/${LISTA}`;
 const URL_ITENS=URL_BASE+"/items";
+const URL_DRIVE=`https://graph.microsoft.com/v1.0/sites/${SITE_ID}/drive`;
 
 async function graphGet(url){
   const t=await pegarToken();
@@ -291,21 +296,97 @@ async function graphGet(url){
   if(!res.ok)throw new Error("Erro "+res.status+": "+txt);
   return JSON.parse(txt);
 }
-
-/* lê todos os itens, com paginação */
 async function carregarTodosItens(){
   let url=URL_ITENS+"?expand=fields&$top=200";
-  const out=[];let paginas=0;
-  while(url&&paginas<25){
+  const out=[];let p=0;
+  while(url&&p<25){
     const data=await graphGet(url);
     (data.value||[]).forEach(it=>out.push({id:it.id,fields:it.fields||{}}));
-    url=data["@odata.nextLink"]||null;
-    paginas++;
+    url=data["@odata.nextLink"]||null;p++;
   }
   return out;
 }
 
-/* abrir / fechar */
+/* ---------- imagem: redução ---------- */
+function reduzirImagem(file){
+  return new Promise((resolve,reject)=>{
+    const leitor=new FileReader();
+    leitor.onerror=()=>reject(new Error("Não foi possível ler o arquivo."));
+    leitor.onload=()=>{
+      const img=new Image();
+      img.onerror=()=>reject(new Error("Arquivo de imagem inválido."));
+      img.onload=()=>{
+        const MAX=900;
+        let {width:w,height:h}=img;
+        if(w>h&&w>MAX){h=Math.round(h*MAX/w);w=MAX}
+        else if(h>=w&&h>MAX){w=Math.round(w*MAX/h);h=MAX}
+        const cv=document.createElement("canvas");
+        cv.width=w;cv.height=h;
+        const ctx=cv.getContext("2d");
+        ctx.drawImage(img,0,0,w,h);
+        cv.toBlob(b=>{
+          if(!b){reject(new Error("Falha ao converter a imagem."));return}
+          resolve(b);
+        },"image/jpeg",0.85);
+      };
+      img.src=leitor.result;
+    };
+    leitor.readAsDataURL(file);
+  });
+}
+
+/* ---------- imagem: upload ---------- */
+async function enviarImagem(blob,nomeBase){
+  const token=await pegarToken();
+  const nome=slug(nomeBase)+"-"+Date.now()+".jpg";
+  const url=`${URL_DRIVE}/root:/${encodeURIComponent(nome)}:/content`;
+  const res=await fetch(url,{
+    method:"PUT",
+    headers:{Authorization:"Bearer "+token,"Content-Type":"image/jpeg"},
+    body:blob
+  });
+  if(!res.ok){
+    const t=await res.text();
+    throw new Error("Upload falhou ("+res.status+"): "+t);
+  }
+  return nome;
+}
+
+/* ---------- imagem: exibição com token ---------- */
+async function obterImagemUrl(path){
+  if(!path)return"";
+  if(cacheFotos.has(path))return cacheFotos.get(path);
+  try{
+    const token=await pegarToken();
+    const url=`${URL_DRIVE}/root:/${encodeURIComponent(path)}:/content`;
+    const res=await fetch(url,{headers:{Authorization:"Bearer "+token}});
+    if(!res.ok)return"";
+    const blob=await res.blob();
+    const obj=URL.createObjectURL(blob);
+    cacheFotos.set(path,obj);
+    return obj;
+  }catch(e){return""}
+}
+async function mostrarFotoNoQuadro(){
+  const box=$("faceBox");
+  const externa=limparUrl($("FotoURL").value);
+  if(fotoPathAtual){
+    box.textContent="...";
+    const src=await obterImagemUrl(fotoPathAtual);
+    if(src){box.innerHTML='<img src="'+esc(src)+'" alt="Foto do personagem">'}
+    else{box.textContent="Erro na foto"}
+    return;
+  }
+  if(externa&&/^https?:/i.test(externa)){
+    box.innerHTML='<img src="'+esc(externa)+'" alt="Foto do personagem">';
+    const img=box.querySelector("img");
+    img.onerror=()=>{box.textContent="Erro na foto"};
+    return;
+  }
+  box.textContent="Sem foto";
+}
+
+/* ---------- abrir / fechar ---------- */
 function abrirFormulario(){$("savedCard").hidden=true;$("formArea").hidden=false}
 function fecharFormulario(nome,tipo){
   $("formArea").hidden=true;$("savedCard").hidden=false;
@@ -317,10 +398,10 @@ function fecharFormulario(nome,tipo){
   window.scrollTo({top:0,behavior:"smooth"});
 }
 
-/* rascunho */
+/* ---------- rascunho ---------- */
 function salvarRascunho(){
   try{
-    const d={itemId:itemAtualId};
+    const d={itemId:itemAtualId,fotoPath:fotoPathAtual};
     CAMPOS.forEach(k=>d[k]=$(k).value);
     d.Seed=$("Seed").value;d.Status=$("Status").value;
     d[F_TAGS]=tagsMarcadas.join("; ");d[F_SINTOMAS]=sintomasMarcados.join("; ");
@@ -333,18 +414,20 @@ function aplicarRascunho(){
   if(!d)return false;
   CAMPOS.forEach(k=>{if(d[k]!==undefined)$(k).value=d[k]});
   $("Seed").value=d.Seed||"";$("Status").value=d.Status||"Rascunho";
-  $("FotoURL").value=d.__foto||"";atualizarFace(d.__foto||"");
+  $("FotoURL").value=d.__foto||"";
+  fotoPathAtual=d.fotoPath||"";
   if(d.itemId)itemAtualId=d.itemId;
   tagsMarcadas=separar(d[F_TAGS]);sintomasMarcados=separar(d[F_SINTOMAS]);
   montarTags();montarSintomas();
   abrirFormulario();
+  mostrarFotoNoQuadro();
   $("formTitle").textContent=itemAtualId?"Editando: "+($("Nome").value||"(sem nome)"):"Novo personagem";
   msg("Rascunho não salvo foi restaurado. Revise e clique em Salvar.","ok");
   return true;
 }
 function apagarRascunho(){localStorage.removeItem(CHAVE)}
 
-/* chips */
+/* ---------- chips ---------- */
 function montarChips(boxId,lista,sel,fn){
   const box=$(boxId);box.innerHTML="";
   lista.forEach(v=>{
@@ -358,14 +441,7 @@ function alternarSintoma(v){const i=sintomasMarcados.indexOf(v);i>=0?sintomasMar
 function montarTags(){montarChips("tagsBox",tagsDisponiveis,tagsMarcadas,alternarTag)}
 function montarSintomas(){montarChips("sintomasBox",sintomasDisponiveis,sintomasMarcados,alternarSintoma)}
 
-function atualizarFace(url){
-  const box=$("faceBox"),u=limparUrl(url);
-  if(u){box.innerHTML='<img src="'+esc(u)+'" alt="Foto do personagem">';
-    const img=box.querySelector("img");img.onerror=()=>{box.textContent="Erro na foto"}}
-  else box.textContent="Sem foto";
-}
-
-/* diagnóstico */
+/* ---------- diagnóstico ---------- */
 async function verCampos(){
   diag("Consultando a lista...");
   try{
@@ -377,18 +453,15 @@ async function verCampos(){
       else if(c.text)tipo="texto"+(c.text.allowMultipleLines?" (várias linhas)":" (UMA LINHA)");
       return c.name+"  →  "+c.displayName+"  ("+tipo+")"+(c.readOnly?" [somente leitura]":"");
     });
-    const novas=["ObjetosObrigatorios","TravaPersonagem","StatusPranchas","RefBaseURL","RefComplementoURL","PastaVisual","FotoURL"];
+    const novas=["ObjetosObrigatorios","TravaPersonagem","StatusPranchas","RefBaseURL","RefComplementoURL","PastaVisual",F_FOTOPATH];
     const faltando=novas.filter(n=>!(data.value||[]).some(c=>c.name===n));
-    const mapa=lerMapa();
-    const vinculos=Object.keys(mapa).map(k=>k+" → "+mapa[k]).join("\n")||"nenhum";
     diag("CAMPOS DA LISTA "+LISTA+"\n==========================================\n\n"+linhas.join("\n")+
       "\n\nTotal: "+linhas.length+" campos."+
-      "\n\nColunas novas ausentes: "+(faltando.length?faltando.join(", "):"nenhuma")+
-      "\n\nVÍNCULOS SALVOS NO NAVEGADOR:\n"+vinculos);
+      "\n\nColunas novas ausentes: "+(faltando.length?faltando.join(", "):"nenhuma"));
   }catch(e){diag("Falha ao consultar: "+(e.message||e))}
 }
 
-/* lista */
+/* ---------- lista ---------- */
 async function carregarLista(){
   if(!msalApp.getAllAccounts().length)return;
   $("lista").innerHTML='<div style="color:var(--muted);font-size:12px">Carregando...</div>';
@@ -408,47 +481,49 @@ function renderLista(){
   $("lista").innerHTML="";
   f.forEach(it=>{
     const nome=it.fields.Nome||it.fields.Title||"(sem nome)";
-    const foto=lerUrl(it.fields.FotoURL);
     const ini=(nome||"?").trim().charAt(0).toUpperCase();
     const b=document.createElement("button");
     b.type="button";b.className="pitem"+(String(it.id)===String(itemAtualId)?" active":"");
-    b.innerHTML='<span class="avatar">'+(foto?'<img src="'+esc(foto)+'" alt="">':esc(ini))+'</span>'+
+    b.innerHTML='<span class="avatar">'+esc(ini)+'</span>'+
       '<span class="info"><span class="nm">'+esc(nome)+'</span><span class="st">'+esc(it.fields.Status||"Rascunho")+' · id '+esc(it.id)+'</span></span>';
-    const img=b.querySelector(".avatar img");
-    if(img)img.onerror=()=>{img.parentNode.textContent=ini};
     b.onclick=()=>selecionar(it);
     $("lista").appendChild(b);
+    preencherAvatar(b.querySelector(".avatar"),it.fields,ini);
   });
 }
+async function preencherAvatar(box,fields,ini){
+  if(!box)return;
+  const path=fields[F_FOTOPATH]||"";
+  const externa=lerUrl(fields.FotoURL);
+  let src="";
+  if(path)src=await obterImagemUrl(path);
+  else if(externa&&/^https?:/i.test(externa))src=externa;
+  if(src&&box.isConnected){
+    box.innerHTML='<img src="'+esc(src)+'" alt="">';
+    const img=box.querySelector("img");
+    img.onerror=()=>{box.textContent=ini};
+  }
+}
 
-/* busca de duplicata em três camadas */
+/* ---------- duplicatas ---------- */
 async function buscarDuplicata(nome,ignorarId){
   const alvo=norm(nome);
   if(!alvo)return null;
-
-  // camada 1: cadastro local
-  const mapa=lerMapa();
-  const idMapa=mapa[alvo];
+  const mapa=lerMapa();const idMapa=mapa[alvo];
   if(idMapa&&String(idMapa)!==String(ignorarId)){
     try{
       const it=await graphGet(`${URL_ITENS}/${idMapa}?expand=fields`);
       if(it&&it.id)return {id:it.id,fields:it.fields||{}};
-    }catch(e){ /* vínculo velho, segue */ }
+    }catch(e){}
   }
-
-  // camada 2: lista completa
-  try{
-    todosItens=await carregarTodosItens();
-    renderLista();
-  }catch(e){ /* usa o que já está em memória */ }
-
+  try{todosItens=await carregarTodosItens();renderLista()}catch(e){}
   return todosItens.find(it=>{
     if(String(it.id)===String(ignorarId))return false;
     return norm(it.fields.Nome||it.fields.Title||"")===alvo;
   })||null;
 }
 
-/* importar ficha */
+/* ---------- importar ficha ---------- */
 async function importarFicha(){
   const txt=($("fichaJson").value||"").trim();
   if(!txt){msg("Cole o JSON da ficha primeiro.","err");return}
@@ -457,13 +532,15 @@ async function importarFicha(){
   CAMPOS.forEach(k=>{if(o[k]!=null)$(k).value=String(o[k])});
   if(o.Status)$("Status").value=o.Status;
   if(o.Seed!=null)$("Seed").value=String(o.Seed);
-  if(o.FotoURL){$("FotoURL").value=limparUrl(o.FotoURL);atualizarFace(o.FotoURL)}
+  if(o.FotoURL)$("FotoURL").value=limparUrl(o.FotoURL);
+  if(o[F_FOTOPATH])fotoPathAtual=String(o[F_FOTOPATH]);
   const tags=separar(o[F_TAGS]??o.TagsTom);
   tags.forEach(t=>{if(!tagsDisponiveis.includes(t))tagsDisponiveis.push(t)});
   tagsMarcadas=tags.slice();montarTags();
   const sin=separar(o[F_SINTOMAS]??o.Tdah_Sintoma);
   sin.forEach(s=>{if(!sintomasDisponiveis.includes(s))sintomasDisponiveis.push(s)});
   sintomasMarcados=sin.slice();montarSintomas();
+  mostrarFotoNoQuadro();
 
   itemAtualId=null;
   const nome=$("Nome").value.trim();
@@ -472,8 +549,10 @@ async function importarFicha(){
     const existente=await buscarDuplicata(nome,null);
     if(existente){
       itemAtualId=existente.id;
+      if(!fotoPathAtual&&existente.fields[F_FOTOPATH])fotoPathAtual=existente.fields[F_FOTOPATH];
+      mostrarFotoNoQuadro();
       $("formTitle").textContent="Editando: "+nome+" (id "+existente.id+")";
-      msg("Este personagem já existe. Ao salvar, o registro será ATUALIZADO, não duplicado.","ok");
+      msg("Este personagem já existe. Ao salvar, o registro será ATUALIZADO.","ok");
     }else{
       $("formTitle").textContent="Novo personagem (ficha importada)";
       msg("Ficha carregada. Revise e clique em Salvar.","ok");
@@ -483,11 +562,12 @@ async function importarFicha(){
   window.scrollTo({top:0,behavior:"smooth"});
 }
 
-/* formulário */
+/* ---------- formulário ---------- */
 function lerFormulario(){
   const f={};CAMPOS.forEach(k=>f[k]=($(k).value||"").trim());
   f.Seed=($("Seed").value||"").trim();f.Status=$("Status").value;
   HIPERLINKS.forEach(k=>f[k]=limparUrl($(k).value));
+  f[F_FOTOPATH]=fotoPathAtual||"";
   f.TagsTom=[...tagsMarcadas];f.Tdah_Sintoma=[...sintomasMarcados];
   return f;
 }
@@ -496,7 +576,7 @@ function preencherFormulario(fields){
   $("Seed").value=fields.Seed!=null?String(fields.Seed):"";
   $("Status").value=fields.Status||"Rascunho";
   HIPERLINKS.forEach(k=>{$(k).value=lerUrl(fields[k])});
-  atualizarFace(fields.FotoURL);
+  fotoPathAtual=fields[F_FOTOPATH]||"";
   const tags=separar(fields[F_TAGS]??fields.TagsTom);
   tags.forEach(t=>{if(!tagsDisponiveis.includes(t))tagsDisponiveis.push(t)});
   tagsMarcadas=tags.slice();montarTags();
@@ -505,11 +585,13 @@ function preencherFormulario(fields){
   sintomasMarcados=sin.slice();montarSintomas();
 }
 function limparFormulario(){
-  itemAtualId=null;
+  itemAtualId=null;fotoPathAtual="";
   CAMPOS.forEach(k=>{$(k).value=""});
   HIPERLINKS.forEach(k=>{$(k).value=""});
   $("Seed").value="";$("Idioma").value="Português (Brasil)";$("Status").value="Rascunho";
-  atualizarFace("");tagsMarcadas=[];sintomasMarcados=[];montarTags();montarSintomas();
+  $("faceBox").textContent="Sem foto";
+  fotoStatus("Envie a imagem do rosto direto do celular ou do computador.");
+  tagsMarcadas=[];sintomasMarcados=[];montarTags();montarSintomas();
   apagarRascunho();abrirFormulario();
   $("formTitle").textContent="Novo personagem";renderLista();msg("");
 }
@@ -517,6 +599,7 @@ function selecionar(item){
   itemAtualId=item.id;
   preencherFormulario(item.fields);
   abrirFormulario();
+  mostrarFotoNoQuadro();
   gravarMapa(item.fields.Nome||item.fields.Title,item.id);
   $("formTitle").textContent="Editando: "+(item.fields.Nome||item.fields.Title||"(sem nome)")+" (id "+item.id+")";
   renderLista();msg("");salvarRascunho();
@@ -548,15 +631,17 @@ async function checarLimites(fields){
   return problemas;
 }
 
-async function salvar(){
+async function salvar(opcoes){
+  const silencioso=!!(opcoes&&opcoes.silencioso);
   const f=lerFormulario();
-  if(!f.Nome){msg("O campo Nome é obrigatório.","err");return}
-  if(f.Seed!==""&&isNaN(Number(f.Seed))){msg("O campo Seed deve ser um número.","err");return}
+  if(!f.Nome){msg("O campo Nome é obrigatório.","err");return false}
+  if(f.Seed!==""&&isNaN(Number(f.Seed))){msg("O campo Seed deve ser um número.","err");return false}
 
   const fields={};
   CAMPOS.forEach(k=>{if(f[k]!=="")fields[k]=f[k]});
   if(f.Status)fields.Status=f.Status;
   if(f.Seed!=="")fields.Seed=Number(f.Seed);
+  if(f[F_FOTOPATH])fields[F_FOTOPATH]=f[F_FOTOPATH];
   fields[F_TAGS]=f.TagsTom.join("; ");
   fields[F_SINTOMAS]=f.Tdah_Sintoma.join("; ");
 
@@ -571,19 +656,17 @@ async function salvar(){
       msg("Corrija as colunas abaixo antes de salvar. Nada foi enviado.","err");
       diag("PROBLEMAS DE ESTRUTURA:\n\n- "+problemas.join("\n- "));
       salvarRascunho();
-      return;
+      return false;
     }
 
     msg("Procurando personagem com o mesmo nome...");
     const existente=await buscarDuplicata(f.Nome,itemAtualId);
-
     if(existente){
       if(String(existente.id)!==String(itemAtualId)){
         itemAtualId=existente.id;
         log.push("Registro existente adotado: id "+existente.id);
       }
     }else if(!itemAtualId){
-      // última checagem: se há vínculo no mapa, usa mesmo sem confirmar
       const idMapa=lerMapa()[norm(f.Nome)];
       if(idMapa){itemAtualId=idMapa;log.push("Vínculo local usado: id "+idMapa)}
     }
@@ -613,12 +696,10 @@ async function salvar(){
       r=await enviar(token,env(fields),metodo,url);
       log.push("Sem hiperlink: "+(r.ok?"OK":"FALHOU "+r.status));
     }
-
-    // se o PATCH falhou porque o item não existe mais, recria
     if(!r.ok&&metodo==="PATCH"&&r.status===404){
       log.push("Item antigo não existe mais; criando novo.");
       itemAtualId=null;
-      r=await enviar(token,{fields},{POST:"POST"}&&"POST",URL_ITENS);
+      r=await enviar(token,{fields},"POST",URL_ITENS);
       log.push("Recriar: "+(r.ok?"OK":"FALHOU "+r.status));
     }
 
@@ -627,7 +708,7 @@ async function salvar(){
       msg("Erro "+r.status+": "+d+" — formulário preservado.","err");
       diag("ETAPAS:\n"+log.join("\n")+"\n\nRESPOSTA:\n"+JSON.stringify(r.data,null,2));
       salvarRascunho();
-      return;
+      return false;
     }
 
     const tipoGravacao=(metodo==="POST")?"criado":"atualizado";
@@ -635,24 +716,99 @@ async function salvar(){
 
     const nomeSalvo=f.Nome;
     const idSalvo=itemAtualId;
-    gravarMapa(nomeSalvo,idSalvo);       // <- vínculo persistente
+    gravarMapa(nomeSalvo,idSalvo);
     apagarRascunho();
     await carregarLista();
+
+    if(silencioso){
+      diag("ETAPAS:\n"+log.join("\n")+"\n\nID gravado: "+idSalvo);
+      return true;
+    }
 
     CAMPOS.forEach(k=>{$(k).value=""});
     HIPERLINKS.forEach(k=>{$(k).value=""});
     $("Seed").value="";$("Idioma").value="Português (Brasil)";$("Status").value="Rascunho";
-    atualizarFace("");tagsMarcadas=[];sintomasMarcados=[];montarTags();montarSintomas();
+    $("faceBox").textContent="Sem foto";
+    fotoStatus("Envie a imagem do rosto direto do celular ou do computador.");
+    fotoPathAtual="";tagsMarcadas=[];sintomasMarcados=[];montarTags();montarSintomas();
     itemAtualId=null;ultimoSalvoId=idSalvo;
     fecharFormulario(nomeSalvo,tipoGravacao);
     diag("ETAPAS:\n"+log.join("\n")+"\n\nID gravado: "+idSalvo);
+    return true;
   }catch(e){
     msg("Falha ao salvar: "+(e.message||e)+" — o formulário foi preservado.","err");
     salvarRascunho();
+    return false;
   }
 }
 
-/* limpeza de duplicados */
+/* ---------- envio de foto ---------- */
+async function escolherFoto(){
+  if(!($("Nome").value||"").trim()){
+    msg("Preencha o Nome antes de enviar a foto.","err");
+    $("Nome").focus();
+    return;
+  }
+  $("fotoInput").click();
+}
+async function processarFoto(file){
+  if(!file)return;
+  if(!/^image\//i.test(file.type)){msg("Escolha um arquivo de imagem.","err");return}
+  try{
+    fotoStatus("Preparando imagem...");
+    const blob=await reduzirImagem(file);
+
+    if(!itemAtualId){
+      fotoStatus("Salvando o personagem antes do envio...");
+      const ok=await salvar({silencioso:true});
+      if(!ok){fotoStatus("Não foi possível salvar o personagem. A foto não foi enviada.","err");return}
+    }
+
+    fotoStatus("Enviando para o SharePoint...");
+    const caminho=await enviarImagem(blob,$("Nome").value);
+    fotoPathAtual=caminho;
+
+    const token=await pegarToken();
+    const r=await enviar(token,{[F_FOTOPATH]:caminho},"PATCH",`${URL_ITENS}/${itemAtualId}/fields`);
+    if(!r.ok){
+      fotoStatus("Imagem enviada, mas não foi vinculada ao personagem.","err");
+      return;
+    }
+
+    cacheFotos.delete(caminho);
+    await mostrarFotoNoQuadro();
+    await carregarLista();
+    salvarRascunho();
+    fotoStatus("Foto enviada e vinculada.","ok");
+    msg("");
+  }catch(e){
+    fotoStatus("Falha no envio: "+(e.message||e),"err");
+  }
+}
+async function removerFoto(){
+  if(!fotoPathAtual&&!$("FotoURL").value){
+    fotoStatus("Este personagem não tem foto para remover.");
+    return;
+  }
+  if(!confirm("Remover a foto deste personagem?"))return;
+  try{
+    if(fotoPathAtual&&itemAtualId){
+      const token=await pegarToken();
+      await fetch(`${URL_DRIVE}/root:/${encodeURIComponent(fotoPathAtual)}`,{
+        method:"DELETE",headers:{Authorization:"Bearer "+token}
+      }).catch(()=>{});
+      await enviar(token,{[F_FOTOPATH]:""},"PATCH",`${URL_ITENS}/${itemAtualId}/fields`).catch(()=>{});
+    }
+    cacheFotos.delete(fotoPathAtual);
+    fotoPathAtual="";$("FotoURL").value="";
+    $("faceBox").textContent="Sem foto";
+    fotoStatus("Foto removida.","ok");
+    salvarRascunho();
+    await carregarLista();
+  }catch(e){fotoStatus("Falha ao remover: "+(e.message||e),"err")}
+}
+
+/* ---------- limpeza de duplicados ---------- */
 function ordenarPorCompletude(g){
   return g.slice().sort((a,b)=>{
     const pa=Object.values(a.fields||{}).filter(v=>v!==""&&v!=null).length;
@@ -725,12 +881,21 @@ $("recarregarBtn").onclick=carregarLista;
 $("diagBtn").onclick=verCampos;
 $("dupBtn").onclick=limparDuplicados;
 $("busca").oninput=renderLista;
-$("salvarBtn").onclick=salvar;
+$("salvarBtn").onclick=()=>salvar();
 $("excluirBtn").onclick=excluir;
 $("limparBtn").onclick=()=>{limparFormulario();msg("")};
 $("importarBtn").onclick=importarFicha;
 $("fecharImportBtn").onclick=()=>{$("fichaJson").closest(".import-box").hidden=true};
-$("FotoURL").oninput=()=>atualizarFace($("FotoURL").value);
+$("fotoBtn").onclick=escolherFoto;
+$("removerFotoBtn").onclick=removerFoto;
+$("fotoInput").onchange=async ev=>{
+  const file=ev.target.files&&ev.target.files[0];
+  ev.target.value="";
+  await processarFoto(file);
+};
+$("FotoURL").oninput=()=>{
+  if(!fotoPathAtual)mostrarFotoNoQuadro();
+};
 
 $("novoDepoisBtn").onclick=()=>{limparFormulario();msg("")};
 $("editarSalvoBtn").onclick=()=>{
