@@ -5,8 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1d3a3a">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Personagens">
 <title>Ficha de Personagens — Mente Divertida TDAH</title>
 <script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@2.38.3/lib/msal-browser.min.js"></script>
 <style>
@@ -52,7 +50,7 @@ button.primary{background:var(--accent);color:var(--accent-ink);border-color:tra
 .pitem .nm{font-weight:700;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pitem .st{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
-.chip-btn{display:inline-flex;align-items:center;padding:8px 13px;border-radius:999px;border:1px solid var(--line);background:var(--paper);color:var(--ink);cursor:pointer;font-size:13px;font-weight:500;user-select:none;min-height:38px;transition:background .12s,color .12s,border-color .12s}
+.chip-btn{display:inline-flex;align-items:center;padding:8px 13px;border-radius:999px;border:1px solid var(--line);background:var(--paper);color:var(--ink);cursor:pointer;font-size:13px;font-weight:500;user-select:none;min-height:38px}
 .chip-btn:hover{border-color:var(--accent)}
 .chip-btn.on{background:var(--accent);color:var(--accent-ink);border-color:transparent;font-weight:700}
 .status-msg{color:var(--muted);font-size:12px;min-height:1.2em;margin-top:10px}
@@ -60,6 +58,11 @@ button.primary{background:var(--accent);color:var(--accent-ink);border-color:tra
 .diag{background:var(--paper);border:1px dashed var(--line);border-radius:12px;padding:12px;margin-top:12px;font-family:ui-monospace,monospace;font-size:11px;white-space:pre-wrap;word-break:break-word;max-height:300px;overflow:auto}
 .import-box{background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:14px}
 .import-box textarea{min-height:90px;font-family:ui-monospace,monospace;font-size:12px}
+.saved-card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:28px 20px;text-align:center}
+.saved-card .tick{width:56px;height:56px;border-radius:50%;background:var(--soft);color:#1b6b3a;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:700;margin:0 auto 14px}
+.saved-card h2{font-size:18px;margin-bottom:6px}
+.saved-card p{color:var(--muted);font-size:13px;margin:0 0 18px}
+.saved-card .actions{justify-content:center}
 </style>
 </head>
 <body>
@@ -80,147 +83,159 @@ button.primary{background:var(--accent);color:var(--accent-ink);border-color:tra
         <button id="novoBtn" class="primary" style="flex:1">Novo</button>
         <button id="recarregarBtn">Recarregar</button>
       </div>
-      <div class="actions"><button id="diagBtn" style="flex:1">Ver campos</button></div>
+      <div class="actions">
+        <button id="diagBtn" style="flex:1">Ver campos</button>
+        <button id="dupBtn">Duplicados</button>
+      </div>
       <div class="list-box" id="lista"><div style="color:var(--muted);font-size:12px">Entre com a conta Microsoft para carregar.</div></div>
     </section>
 
     <section class="panel">
       <h2 id="formTitle">Novo personagem</h2>
-      <div class="diag" id="diagBox" hidden></div>
 
-      <div class="import-box">
-        <div class="field" style="margin-bottom:8px">
-          <label for="fichaJson">Importar ficha</label>
-          <textarea id="fichaJson" placeholder="Cole aqui o JSON da ficha gerada pelo especialista."></textarea>
-          <span class="hint">Preenche o formulário de uma vez. Depois revise e clique em Salvar.</span>
-        </div>
-        <div class="actions" style="margin:0">
-          <button type="button" id="importarBtn">Preencher a partir do JSON</button>
-          <button type="button" id="fecharImportBtn">Ocultar</button>
+      <div class="saved-card" id="savedCard" hidden>
+        <div class="tick">✓</div>
+        <h2 id="savedNome">Salvo</h2>
+        <p id="savedInfo">Os dados foram gravados no SharePoint.</p>
+        <div class="actions">
+          <button type="button" class="primary" id="novoDepoisBtn">Cadastrar outro</button>
+          <button type="button" id="editarSalvoBtn">Editar este</button>
         </div>
       </div>
 
-      <form id="form" autocomplete="off">
-        <div class="face-row">
-          <div class="face-box" id="faceBox">Sem foto</div>
-          <div class="face-fields">
-            <div class="row2">
-              <div class="field"><label for="Nome">Nome</label><input id="Nome"></div>
-              <div class="field"><label for="Idade">Idade</label><input id="Idade"></div>
-            </div>
-            <div class="field">
-              <label for="FotoURL">URL da foto</label>
-              <input id="FotoURL" placeholder="https://...">
-              <span class="hint">Cole apenas o endereço, sem aspas.</span>
-            </div>
+      <div id="formArea">
+        <div class="diag" id="diagBox" hidden></div>
+
+        <div class="import-box">
+          <div class="field" style="margin-bottom:8px">
+            <label for="fichaJson">Importar ficha</label>
+            <textarea id="fichaJson" placeholder="Cole aqui o JSON da ficha gerada pelo especialista."></textarea>
+            <span class="hint">Preenche o formulário de uma vez. Depois revise e clique em Salvar.</span>
+          </div>
+          <div class="actions" style="margin:0">
+            <button type="button" id="importarBtn">Preencher a partir do JSON</button>
+            <button type="button" id="fecharImportBtn">Ocultar</button>
           </div>
         </div>
 
-        <div class="row2">
-          <div class="field"><label for="Profissao">Profissão</label><input id="Profissao"></div>
-          <div class="field"><label for="PublicoAlvo">Público-alvo</label><input id="PublicoAlvo"></div>
-        </div>
-
-        <div class="field"><label for="Perfil">Perfil</label><textarea id="Perfil"></textarea></div>
-        <div class="field"><label for="Visual">Visual</label><textarea id="Visual"></textarea></div>
-        <div class="field"><label for="Mensagem">Mensagem</label><textarea id="Mensagem"></textarea></div>
-        <div class="field"><label for="Superpoder">Superpoder</label><textarea id="Superpoder"></textarea></div>
-        <div class="field"><label for="FraseEfeito">Frase de efeito</label><textarea id="FraseEfeito"></textarea></div>
-
-        <div class="field">
-          <label>Sintomas de TDAH</label>
-          <div class="chips" id="sintomasBox"></div>
-          <span class="hint">Clique para marcar ou desmarcar.</span>
-        </div>
-        <div class="field">
-          <label for="novoSintoma">Novo sintoma</label>
-          <div style="display:flex;gap:8px">
-            <input id="novoSintoma" placeholder="Ex.: Desatenção">
-            <button type="button" id="addSintomaBtn">Adicionar</button>
+        <form id="form" autocomplete="off">
+          <div class="face-row">
+            <div class="face-box" id="faceBox">Sem foto</div>
+            <div class="face-fields">
+              <div class="row2">
+                <div class="field"><label for="Nome">Nome</label><input id="Nome"></div>
+                <div class="field"><label for="Idade">Idade</label><input id="Idade"></div>
+              </div>
+              <div class="field">
+                <label for="FotoURL">URL da foto</label>
+                <input id="FotoURL" placeholder="https://...">
+                <span class="hint">Cole apenas o endereço, sem aspas.</span>
+              </div>
+            </div>
           </div>
-        </div>
 
-        <div class="section">
-          <h2 style="margin-bottom:10px">Voz</h2>
+          <div class="field"><label for="Profissao">Profissão</label><textarea id="Profissao"></textarea></div>
+
           <div class="row2">
-            <div class="field"><label for="VozPersonagem">Voz do personagem</label><input id="VozPersonagem"></div>
-            <div class="field"><label for="Idioma">Idioma</label><input id="Idioma" value="Português (Brasil)"></div>
+            <div class="field"><label for="PublicoAlvo">Público-alvo</label><input id="PublicoAlvo"></div>
+            <div class="field"><label for="Superpoder">Superpoder</label><input id="Superpoder"></div>
           </div>
-          <div class="field"><label for="TomVoz">Tom de voz</label><input id="TomVoz"></div>
-          <div class="field"><label for="TomPersonalizado">Tom personalizado</label><input id="TomPersonalizado"></div>
-          <div class="field"><label>Tags de tom</label><div class="chips" id="tagsBox"></div></div>
+
+          <div class="field"><label for="Perfil">Perfil</label><textarea id="Perfil"></textarea></div>
+          <div class="field"><label for="Visual">Visual</label><textarea id="Visual"></textarea></div>
+          <div class="field"><label for="Mensagem">Mensagem</label><textarea id="Mensagem"></textarea></div>
+          <div class="field"><label for="FraseEfeito">Frase de efeito</label><textarea id="FraseEfeito"></textarea></div>
+
           <div class="field">
-            <label for="novaTag">Nova tag de tom</label>
+            <label>Sintomas de TDAH</label>
+            <div class="chips" id="sintomasBox"></div>
+            <span class="hint">Clique para marcar ou desmarcar.</span>
+          </div>
+          <div class="field">
+            <label for="novoSintoma">Novo sintoma</label>
             <div style="display:flex;gap:8px">
-              <input id="novaTag" placeholder="Ex.: Nostálgica">
-              <button type="button" id="addTagBtn">Adicionar</button>
+              <input id="novoSintoma" placeholder="Ex.: Desatenção">
+              <button type="button" id="addSintomaBtn">Adicionar</button>
             </div>
           </div>
-          <div class="field"><label for="ObsVoz">Observações da voz</label><textarea id="ObsVoz"></textarea></div>
-        </div>
 
-        <div class="section">
-          <h2 style="margin-bottom:10px">Engenharia de prompt</h2>
-          <div class="field"><label for="PromptVisualEN">Prompt visual (EN)</label><textarea id="PromptVisualEN" class="tall"></textarea></div>
-          <div class="field"><label for="PromptNegativoEN">Prompt negativo (EN)</label><textarea id="PromptNegativoEN"></textarea></div>
-          <div class="row2">
-            <div class="field"><label for="Seed">Seed</label><input id="Seed" inputmode="numeric"></div>
-            <div class="field"><label for="Modelo">Modelo</label><input id="Modelo"></div>
-          </div>
-          <div class="field"><label for="ObjetosObrigatorios">Objetos obrigatórios</label><textarea id="ObjetosObrigatorios"></textarea></div>
-          <div class="field"><label for="TravaPersonagem">Trava do personagem</label><textarea id="TravaPersonagem" class="tall"></textarea></div>
-        </div>
-
-        <div class="section">
-          <h2 style="margin-bottom:10px">Referência visual</h2>
-          <div class="field"><label for="RefBaseURL">Referência base (URL)</label><input id="RefBaseURL" placeholder="https://..."></div>
-          <div class="field"><label for="RefComplementoURL">Referência complementar (URL)</label><input id="RefComplementoURL" placeholder="https://..."></div>
-          <div class="field"><label for="PastaVisual">Pasta visual (link)</label><input id="PastaVisual" placeholder="https://..."></div>
-          <div class="field"><label for="StatusPranchas">Status das pranchas</label><input id="StatusPranchas" placeholder="01 OK; 02 pendente"></div>
-        </div>
-
-        <div class="section">
-          <h2 style="margin-bottom:10px">Controle</h2>
-          <div class="row2">
+          <div class="section">
+            <h2 style="margin-bottom:10px">Voz</h2>
+            <div class="row2">
+              <div class="field"><label for="VozPersonagem">Voz do personagem</label><input id="VozPersonagem"></div>
+              <div class="field"><label for="Idioma">Idioma</label><input id="Idioma" value="Português (Brasil)"></div>
+            </div>
+            <div class="field"><label for="TomVoz">Tom de voz</label><input id="TomVoz"></div>
+            <div class="field"><label for="TomPersonalizado">Tom personalizado</label><input id="TomPersonalizado"></div>
+            <div class="field"><label>Tags de tom</label><div class="chips" id="tagsBox"></div></div>
             <div class="field">
-              <label for="Status">Status</label>
-              <select id="Status">
-                <option value="Rascunho">Rascunho</option>
-                <option value="Em Produção">Em Produção</option>
-                <option value="Aprovado">Aprovado</option>
-                <option value="Arquivado">Arquivado</option>
-              </select>
+              <label for="novaTag">Nova tag de tom</label>
+              <div style="display:flex;gap:8px">
+                <input id="novaTag" placeholder="Ex.: Nostálgica">
+                <button type="button" id="addTagBtn">Adicionar</button>
+              </div>
             </div>
-            <div class="field"><label for="Observacoes">Observações</label><input id="Observacoes"></div>
+            <div class="field"><label for="ObsVoz">Observações da voz</label><textarea id="ObsVoz"></textarea></div>
           </div>
-        </div>
 
-        <div class="actions" style="margin-top:16px">
-          <button type="button" class="primary" id="salvarBtn">Salvar</button>
-          <button type="button" id="excluirBtn">Excluir</button>
-          <button type="button" id="limparBtn">Limpar formulário</button>
-        </div>
-        <p class="status-msg" id="msg"></p>
-      </form>
+          <div class="section">
+            <h2 style="margin-bottom:10px">Engenharia de prompt</h2>
+            <div class="field"><label for="PromptVisualEN">Prompt visual (EN)</label><textarea id="PromptVisualEN" class="tall"></textarea></div>
+            <div class="field"><label for="PromptNegativoEN">Prompt negativo (EN)</label><textarea id="PromptNegativoEN"></textarea></div>
+            <div class="row2">
+              <div class="field"><label for="Seed">Seed</label><input id="Seed" inputmode="numeric"></div>
+              <div class="field"><label for="Modelo">Modelo</label><input id="Modelo"></div>
+            </div>
+            <div class="field"><label for="ObjetosObrigatorios">Objetos obrigatórios</label><textarea id="ObjetosObrigatorios"></textarea></div>
+            <div class="field"><label for="TravaPersonagem">Trava do personagem</label><textarea id="TravaPersonagem" class="tall"></textarea></div>
+          </div>
+
+          <div class="section">
+            <h2 style="margin-bottom:10px">Referência visual</h2>
+            <div class="field"><label for="RefBaseURL">Referência base (URL)</label><input id="RefBaseURL" placeholder="https://..."></div>
+            <div class="field"><label for="RefComplementoURL">Referência complementar (URL)</label><input id="RefComplementoURL" placeholder="https://..."></div>
+            <div class="field"><label for="PastaVisual">Pasta visual (link)</label><input id="PastaVisual" placeholder="https://..."></div>
+            <div class="field"><label for="StatusPranchas">Status das pranchas</label><input id="StatusPranchas" placeholder="01 OK; 02 pendente"></div>
+          </div>
+
+          <div class="section">
+            <h2 style="margin-bottom:10px">Controle</h2>
+            <div class="row2">
+              <div class="field">
+                <label for="Status">Status</label>
+                <select id="Status">
+                  <option value="Rascunho">Rascunho</option>
+                  <option value="Em Produção">Em Produção</option>
+                  <option value="Aprovado">Aprovado</option>
+                  <option value="Arquivado">Arquivado</option>
+                </select>
+              </div>
+              <div class="field"><label for="Observacoes">Observações</label><input id="Observacoes"></div>
+            </div>
+          </div>
+
+          <div class="actions" style="margin-top:16px">
+            <button type="button" class="primary" id="salvarBtn">Salvar</button>
+            <button type="button" id="excluirBtn">Excluir</button>
+            <button type="button" id="limparBtn">Limpar formulário</button>
+          </div>
+          <p class="status-msg" id="msg"></p>
+        </form>
+      </div>
     </section>
   </div>
 </div>
 
 <script>
-const CFG = {
-  auth: {
-    clientId: "d791e8e6-801c-4188-aeca-db6b2e17eb72",
-    authority: "https://login.microsoftonline.com/485840c3-f0b8-4468-8238-3a9747c44ea2",
-    redirectUri: window.location.origin + window.location.pathname
-  },
-  cache: { cacheLocation: "localStorage" }
-};
+const CFG={auth:{clientId:"d791e8e6-801c-4188-aeca-db6b2e17eb72",
+authority:"https://login.microsoftonline.com/485840c3-f0b8-4468-8238-3a9747c44ea2",
+redirectUri:window.location.origin+window.location.pathname},cache:{cacheLocation:"localStorage"}};
 
-const SITE_ID = "magnoapp.sharepoint.com,ba8f2ec5-aee8-4a5c-ba89-533265b0d479,e1da036b-c804-490c-b01e-c5e1c6c68ecb";
-const LISTA   = "Personagens";
-const SCOPES  = ["Sites.ReadWrite.All","Files.ReadWrite.All"];
+const SITE_ID="magnoapp.sharepoint.com,ba8f2ec5-aee8-4a5c-ba89-533265b0d479,e1da036b-c804-490c-b01e-c5e1c6c68ecb";
+const LISTA="Personagens";
+const SCOPES=["Sites.ReadWrite.All","Files.ReadWrite.All"];
 
-const F_TAGS="TagsTomTexto", F_SINTOMAS="SintomasTexto";
+const F_TAGS="TagsTomTexto",F_SINTOMAS="SintomasTexto";
 const HIPERLINKS=["FotoURL","RefBaseURL","RefComplementoURL","PastaVisual"];
 const CAMPOS=["Nome","Idade","Profissao","Perfil","Visual","Mensagem","PublicoAlvo","Superpoder",
 "FraseEfeito","PromptVisualEN","PromptNegativoEN","Modelo","TomVoz","Idioma","VozPersonagem",
@@ -229,19 +244,36 @@ const CAMPOS=["Nome","Idade","Profissao","Perfil","Visual","Mensagem","PublicoAl
 const TAGS_PADRAO=["Alegre","Calma","Confiante","Animada","Pausada","Brava","Sussurrada","Misteriosa","Dramática","Amigável","Radialista","Didática","Formal","Carinhosa"];
 const SINTOMAS_PADRAO=["Hiperatividade","Procrastinação","Hiperativo-Impulsivo","Emoção Intensa","Desorganização","Dispersivo","Impulsividade","Hiperfoco"];
 
-let tagsDisponiveis=[...TAGS_PADRAO], sintomasDisponiveis=[...SINTOMAS_PADRAO];
-let tagsMarcadas=[], sintomasMarcados=[], itemAtualId=null, todosItens=[];
+let tagsDisponiveis=[...TAGS_PADRAO],sintomasDisponiveis=[...SINTOMAS_PADRAO];
+let tagsMarcadas=[],sintomasMarcados=[],itemAtualId=null,todosItens=[],ultimoSalvoId=null;
 
 const msalApp=new msal.PublicClientApplication(CFG);
-const $=(id)=>document.getElementById(id);
+const $=id=>document.getElementById(id);
 const CHAVE="fichaPersonagemRascunho";
+const CHAVE_MAPA="mapaPersonagens";
 
 function msg(t,tipo){const e=$("msg");e.textContent=t||"";e.className="status-msg"+(tipo?" "+tipo:"")}
-function diag(t){const b=$("diagBox");b.hidden=false;b.textContent=t}
+function diag(t){const b=$("diagBox");if(!t){b.hidden=true;b.textContent="";return}b.hidden=false;b.textContent=t}
 function esc(s){return String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;")}
 function separar(v){if(!v)return[];if(Array.isArray(v))return v.map(x=>String(x).trim()).filter(Boolean);return String(v).split(";").map(s=>s.trim()).filter(Boolean)}
 function limparUrl(v){if(!v)return"";return String(v).replace(/&quot;/g,"").replace(/%22/g,"").replace(/["'\s]/g,"").trim()}
 function lerUrl(v){if(!v)return"";if(typeof v==="string")return limparUrl(v);if(typeof v==="object")return limparUrl(v.url||v.Url||"");return""}
+
+function norm(s){return String(s??"").trim().toLowerCase()
+  .normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/\s+/g," ")}
+
+/* cadastro local nome -> id */
+function lerMapa(){try{return JSON.parse(localStorage.getItem(CHAVE_MAPA)||"{}")}catch(e){return{}}}
+function gravarMapa(nome,id){
+  if(!nome||!id)return;
+  const m=lerMapa();m[norm(nome)]=String(id);
+  localStorage.setItem(CHAVE_MAPA,JSON.stringify(m));
+}
+function removerDoMapa(id){
+  const m=lerMapa();let mudou=false;
+  Object.keys(m).forEach(k=>{if(String(m[k])===String(id)){delete m[k];mudou=true}});
+  if(mudou)localStorage.setItem(CHAVE_MAPA,JSON.stringify(m));
+}
 
 async function pegarToken(){
   const c=msalApp.getAllAccounts()[0];
@@ -260,13 +292,38 @@ async function graphGet(url){
   return JSON.parse(txt);
 }
 
-/* ---------- rascunho (guarda também o vínculo com o item) ---------- */
+/* lê todos os itens, com paginação */
+async function carregarTodosItens(){
+  let url=URL_ITENS+"?expand=fields&$top=200";
+  const out=[];let paginas=0;
+  while(url&&paginas<25){
+    const data=await graphGet(url);
+    (data.value||[]).forEach(it=>out.push({id:it.id,fields:it.fields||{}}));
+    url=data["@odata.nextLink"]||null;
+    paginas++;
+  }
+  return out;
+}
+
+/* abrir / fechar */
+function abrirFormulario(){$("savedCard").hidden=true;$("formArea").hidden=false}
+function fecharFormulario(nome,tipo){
+  $("formArea").hidden=true;$("savedCard").hidden=false;
+  $("savedNome").textContent=nome||"Salvo";
+  $("savedInfo").textContent=tipo==="atualizado"
+    ?"Registro existente atualizado no SharePoint."
+    :"Novo registro criado no SharePoint.";
+  $("formTitle").textContent="Personagem salvo";
+  window.scrollTo({top:0,behavior:"smooth"});
+}
+
+/* rascunho */
 function salvarRascunho(){
   try{
     const d={itemId:itemAtualId};
     CAMPOS.forEach(k=>d[k]=$(k).value);
-    d.Seed=$("Seed").value; d.Status=$("Status").value;
-    d[F_TAGS]=tagsMarcadas.join("; "); d[F_SINTOMAS]=sintomasMarcados.join("; ");
+    d.Seed=$("Seed").value;d.Status=$("Status").value;
+    d[F_TAGS]=tagsMarcadas.join("; ");d[F_SINTOMAS]=sintomasMarcados.join("; ");
     d.__foto=$("FotoURL").value;
     localStorage.setItem(CHAVE,JSON.stringify(d));
   }catch(e){}
@@ -275,20 +332,19 @@ function aplicarRascunho(){
   let d;try{d=JSON.parse(localStorage.getItem(CHAVE)||"null")}catch(e){d=null}
   if(!d)return false;
   CAMPOS.forEach(k=>{if(d[k]!==undefined)$(k).value=d[k]});
-  $("Seed").value=d.Seed||""; $("Status").value=d.Status||"Rascunho";
-  $("FotoURL").value=d.__foto||""; atualizarFace(d.__foto||"");
-  if(d.itemId) itemAtualId=d.itemId;
-  tagsMarcadas=separar(d[F_TAGS]); sintomasMarcados=separar(d[F_SINTOMAS]);
-  montarTags(); montarSintomas();
-  $("formTitle").textContent = itemAtualId
-    ? "Editando: "+($("Nome").value||"(sem nome)")
-    : "Novo personagem";
+  $("Seed").value=d.Seed||"";$("Status").value=d.Status||"Rascunho";
+  $("FotoURL").value=d.__foto||"";atualizarFace(d.__foto||"");
+  if(d.itemId)itemAtualId=d.itemId;
+  tagsMarcadas=separar(d[F_TAGS]);sintomasMarcados=separar(d[F_SINTOMAS]);
+  montarTags();montarSintomas();
+  abrirFormulario();
+  $("formTitle").textContent=itemAtualId?"Editando: "+($("Nome").value||"(sem nome)"):"Novo personagem";
   msg("Rascunho não salvo foi restaurado. Revise e clique em Salvar.","ok");
   return true;
 }
 function apagarRascunho(){localStorage.removeItem(CHAVE)}
 
-/* ---------- chips ---------- */
+/* chips */
 function montarChips(boxId,lista,sel,fn){
   const box=$(boxId);box.innerHTML="";
   lista.forEach(v=>{
@@ -309,7 +365,7 @@ function atualizarFace(url){
   else box.textContent="Sem foto";
 }
 
-/* ---------- diagnóstico ---------- */
+/* diagnóstico */
 async function verCampos(){
   diag("Consultando a lista...");
   try{
@@ -323,27 +379,31 @@ async function verCampos(){
     });
     const novas=["ObjetosObrigatorios","TravaPersonagem","StatusPranchas","RefBaseURL","RefComplementoURL","PastaVisual","FotoURL"];
     const faltando=novas.filter(n=>!(data.value||[]).some(c=>c.name===n));
-    const umaLinha=(data.value||[]).filter(c=>c.text&&!c.text.allowMultipleLines&&CAMPOS.concat(["Observacoes"]).includes(c.name)).map(c=>c.name);
+    const mapa=lerMapa();
+    const vinculos=Object.keys(mapa).map(k=>k+" → "+mapa[k]).join("\n")||"nenhum";
     diag("CAMPOS DA LISTA "+LISTA+"\n==========================================\n\n"+linhas.join("\n")+
       "\n\nTotal: "+linhas.length+" campos."+
       "\n\nColunas novas ausentes: "+(faltando.length?faltando.join(", "):"nenhuma")+
-      "\nColunas de texto de UMA linha usadas pelo app: "+(umaLinha.length?umaLinha.join(", "):"nenhuma"));
+      "\n\nVÍNCULOS SALVOS NO NAVEGADOR:\n"+vinculos);
   }catch(e){diag("Falha ao consultar: "+(e.message||e))}
 }
 
-/* ---------- lista ---------- */
+/* lista */
 async function carregarLista(){
   if(!msalApp.getAllAccounts().length)return;
   $("lista").innerHTML='<div style="color:var(--muted);font-size:12px">Carregando...</div>';
   try{
-    const data=await graphGet(URL_ITENS+"?expand=fields&$top=200");
-    todosItens=(data.value||[]).map(it=>({id:it.id,fields:it.fields||{}}));
+    todosItens=await carregarTodosItens();
+    todosItens.forEach(it=>{
+      const n=it.fields.Nome||it.fields.Title;
+      if(n)gravarMapa(n,it.id);
+    });
     renderLista();
   }catch(e){$("lista").innerHTML='<div style="color:#b3261e;font-size:12px">'+esc(e.message)+'</div>'}
 }
 function renderLista(){
-  const termo=($("busca").value||"").toLowerCase().trim();
-  const f=todosItens.filter(it=>(it.fields.Nome||it.fields.Title||"").toLowerCase().includes(termo));
+  const termo=norm($("busca").value);
+  const f=todosItens.filter(it=>norm(it.fields.Nome||it.fields.Title||"").includes(termo));
   if(!f.length){$("lista").innerHTML='<div style="color:var(--muted);font-size:12px">Nenhum personagem encontrado.</div>';return}
   $("lista").innerHTML="";
   f.forEach(it=>{
@@ -353,7 +413,7 @@ function renderLista(){
     const b=document.createElement("button");
     b.type="button";b.className="pitem"+(String(it.id)===String(itemAtualId)?" active":"");
     b.innerHTML='<span class="avatar">'+(foto?'<img src="'+esc(foto)+'" alt="">':esc(ini))+'</span>'+
-      '<span class="info"><span class="nm">'+esc(nome)+'</span><span class="st">'+esc(it.fields.Status||"Rascunho")+'</span></span>';
+      '<span class="info"><span class="nm">'+esc(nome)+'</span><span class="st">'+esc(it.fields.Status||"Rascunho")+' · id '+esc(it.id)+'</span></span>';
     const img=b.querySelector(".avatar img");
     if(img)img.onerror=()=>{img.parentNode.textContent=ini};
     b.onclick=()=>selecionar(it);
@@ -361,34 +421,39 @@ function renderLista(){
   });
 }
 
-/* ---------- busca de duplicata por nome ---------- */
-async function encontrarPorNome(nome){
-  const alvo=String(nome||"").trim().toLowerCase();
+/* busca de duplicata em três camadas */
+async function buscarDuplicata(nome,ignorarId){
+  const alvo=norm(nome);
   if(!alvo)return null;
-  // 1) tenta no cache local
-  let achado=todosItens.find(it=>{
-    const n=(it.fields.Nome||it.fields.Title||"").trim().toLowerCase();
-    return n===alvo;
-  });
-  if(achado)return achado;
-  // 2) recarrega e tenta de novo
+
+  // camada 1: cadastro local
+  const mapa=lerMapa();
+  const idMapa=mapa[alvo];
+  if(idMapa&&String(idMapa)!==String(ignorarId)){
+    try{
+      const it=await graphGet(`${URL_ITENS}/${idMapa}?expand=fields`);
+      if(it&&it.id)return {id:it.id,fields:it.fields||{}};
+    }catch(e){ /* vínculo velho, segue */ }
+  }
+
+  // camada 2: lista completa
   try{
-    const data=await graphGet(URL_ITENS+"?expand=fields&$top=200");
-    todosItens=(data.value||[]).map(it=>({id:it.id,fields:it.fields||{}}));
-    achado=todosItens.find(it=>{
-      const n=(it.fields.Nome||it.fields.Title||"").trim().toLowerCase();
-      return n===alvo;
-    });
+    todosItens=await carregarTodosItens();
     renderLista();
-  }catch(e){}
-  return achado||null;
+  }catch(e){ /* usa o que já está em memória */ }
+
+  return todosItens.find(it=>{
+    if(String(it.id)===String(ignorarId))return false;
+    return norm(it.fields.Nome||it.fields.Title||"")===alvo;
+  })||null;
 }
 
-/* ---------- importar ficha ---------- */
+/* importar ficha */
 async function importarFicha(){
   const txt=($("fichaJson").value||"").trim();
   if(!txt){msg("Cole o JSON da ficha primeiro.","err");return}
   let o;try{o=JSON.parse(txt)}catch(e){msg("JSON inválido: verifique aspas e chaves.","err");return}
+  abrirFormulario();
   CAMPOS.forEach(k=>{if(o[k]!=null)$(k).value=String(o[k])});
   if(o.Status)$("Status").value=o.Status;
   if(o.Seed!=null)$("Seed").value=String(o.Seed);
@@ -400,16 +465,15 @@ async function importarFicha(){
   sin.forEach(s=>{if(!sintomasDisponiveis.includes(s))sintomasDisponiveis.push(s)});
   sintomasMarcados=sin.slice();montarSintomas();
 
-  // verifica se já existe personagem com esse nome
   itemAtualId=null;
   const nome=$("Nome").value.trim();
   if(nome){
     msg("Verificando se o personagem já existe...");
-    const existente=await encontrarPorNome(nome);
+    const existente=await buscarDuplicata(nome,null);
     if(existente){
       itemAtualId=existente.id;
-      msg("Personagem já existe. Ao salvar, os dados serão atualizados neste registro.","ok");
-      $("formTitle").textContent="Editando: "+nome;
+      $("formTitle").textContent="Editando: "+nome+" (id "+existente.id+")";
+      msg("Este personagem já existe. Ao salvar, o registro será ATUALIZADO, não duplicado.","ok");
     }else{
       $("formTitle").textContent="Novo personagem (ficha importada)";
       msg("Ficha carregada. Revise e clique em Salvar.","ok");
@@ -419,7 +483,7 @@ async function importarFicha(){
   window.scrollTo({top:0,behavior:"smooth"});
 }
 
-/* ---------- formulário ---------- */
+/* formulário */
 function lerFormulario(){
   const f={};CAMPOS.forEach(k=>f[k]=($(k).value||"").trim());
   f.Seed=($("Seed").value||"").trim();f.Status=$("Status").value;
@@ -446,12 +510,17 @@ function limparFormulario(){
   HIPERLINKS.forEach(k=>{$(k).value=""});
   $("Seed").value="";$("Idioma").value="Português (Brasil)";$("Status").value="Rascunho";
   atualizarFace("");tagsMarcadas=[];sintomasMarcados=[];montarTags();montarSintomas();
-  apagarRascunho();$("formTitle").textContent="Novo personagem";renderLista();
+  apagarRascunho();abrirFormulario();
+  $("formTitle").textContent="Novo personagem";renderLista();msg("");
 }
 function selecionar(item){
-  itemAtualId=item.id;preencherFormulario(item.fields);
-  $("formTitle").textContent="Editando: "+(item.fields.Nome||item.fields.Title||"(sem nome)");
-  renderLista();msg("");salvarRascunho();window.scrollTo({top:0,behavior:"smooth"});
+  itemAtualId=item.id;
+  preencherFormulario(item.fields);
+  abrirFormulario();
+  gravarMapa(item.fields.Nome||item.fields.Title,item.id);
+  $("formTitle").textContent="Editando: "+(item.fields.Nome||item.fields.Title||"(sem nome)")+" (id "+item.id+")";
+  renderLista();msg("");salvarRascunho();
+  window.scrollTo({top:0,behavior:"smooth"});
 }
 
 async function enviar(token,corpo,metodo,url){
@@ -505,21 +574,25 @@ async function salvar(){
       return;
     }
 
-    // sem vínculo? procura personagem com o mesmo nome e atualiza em vez de duplicar
-    if(!itemAtualId){
-      msg("Procurando personagem com o mesmo nome...");
-      const existente=await encontrarPorNome(f.Nome);
-      if(existente){
+    msg("Procurando personagem com o mesmo nome...");
+    const existente=await buscarDuplicata(f.Nome,itemAtualId);
+
+    if(existente){
+      if(String(existente.id)!==String(itemAtualId)){
         itemAtualId=existente.id;
-        log.push("Registro existente encontrado (id "+existente.id+"): será atualizado");
+        log.push("Registro existente adotado: id "+existente.id);
       }
+    }else if(!itemAtualId){
+      // última checagem: se há vínculo no mapa, usa mesmo sem confirmar
+      const idMapa=lerMapa()[norm(f.Nome)];
+      if(idMapa){itemAtualId=idMapa;log.push("Vínculo local usado: id "+idMapa)}
     }
 
     const metodo=itemAtualId?"PATCH":"POST";
     const url=itemAtualId?`${URL_ITENS}/${itemAtualId}/fields`:URL_ITENS;
     const env=o=>itemAtualId?o:{fields:o};
 
-    const comHiper=(comoObjeto)=>{
+    const comHiper=comoObjeto=>{
       const extra={};
       HIPERLINKS.forEach(k=>{
         if(!f[k])return;
@@ -531,15 +604,24 @@ async function salvar(){
     msg("Salvando...");
 
     let r=await enviar(token,env({...fields,...comHiper(true)}),metodo,url);
-    log.push((metodo==="PATCH"?"Atualizar":"Criar")+" com hiperlinks como objeto: "+(r.ok?"OK":"FALHOU "+r.status));
+    log.push((metodo==="PATCH"?"Atualizar":"Criar")+" (hiperlink objeto): "+(r.ok?"OK":"FALHOU "+r.status));
     if(!r.ok){
       r=await enviar(token,env({...fields,...comHiper(false)}),metodo,url);
-      log.push("Com hiperlinks como texto: "+(r.ok?"OK":"FALHOU "+r.status));
+      log.push("Hiperlink texto: "+(r.ok?"OK":"FALHOU "+r.status));
     }
     if(!r.ok){
       r=await enviar(token,env(fields),metodo,url);
-      log.push("Sem hiperlinks: "+(r.ok?"OK":"FALHOU "+r.status));
+      log.push("Sem hiperlink: "+(r.ok?"OK":"FALHOU "+r.status));
     }
+
+    // se o PATCH falhou porque o item não existe mais, recria
+    if(!r.ok&&metodo==="PATCH"&&r.status===404){
+      log.push("Item antigo não existe mais; criando novo.");
+      itemAtualId=null;
+      r=await enviar(token,{fields},{POST:"POST"}&&"POST",URL_ITENS);
+      log.push("Recriar: "+(r.ok?"OK":"FALHOU "+r.status));
+    }
+
     if(!r.ok){
       const d=r.data?.error?.innerError?.message||r.data?.error?.message||"sem detalhe";
       msg("Erro "+r.status+": "+d+" — formulário preservado.","err");
@@ -548,27 +630,76 @@ async function salvar(){
       return;
     }
 
+    const tipoGravacao=(metodo==="POST")?"criado":"atualizado";
     if(metodo==="POST"&&r.data?.id)itemAtualId=r.data.id;
 
     const nomeSalvo=f.Nome;
+    const idSalvo=itemAtualId;
+    gravarMapa(nomeSalvo,idSalvo);       // <- vínculo persistente
     apagarRascunho();
     await carregarLista();
 
-    // formulário volta ao estado inicial, como se tivesse fechado
     CAMPOS.forEach(k=>{$(k).value=""});
     HIPERLINKS.forEach(k=>{$(k).value=""});
     $("Seed").value="";$("Idioma").value="Português (Brasil)";$("Status").value="Rascunho";
     atualizarFace("");tagsMarcadas=[];sintomasMarcados=[];montarTags();montarSintomas();
-    itemAtualId=null;
-    $("formTitle").textContent="Novo personagem";
-
-    msg("Salvo com sucesso: "+nomeSalvo+". Formulário liberado para o próximo personagem.","ok");
-    diag("ETAPAS:\n"+log.join("\n"));
-    window.scrollTo({top:0,behavior:"smooth"});
+    itemAtualId=null;ultimoSalvoId=idSalvo;
+    fecharFormulario(nomeSalvo,tipoGravacao);
+    diag("ETAPAS:\n"+log.join("\n")+"\n\nID gravado: "+idSalvo);
   }catch(e){
     msg("Falha ao salvar: "+(e.message||e)+" — o formulário foi preservado.","err");
     salvarRascunho();
   }
+}
+
+/* limpeza de duplicados */
+function ordenarPorCompletude(g){
+  return g.slice().sort((a,b)=>{
+    const pa=Object.values(a.fields||{}).filter(v=>v!==""&&v!=null).length;
+    const pb=Object.values(b.fields||{}).filter(v=>v!==""&&v!=null).length;
+    if(pb!==pa)return pb-pa;
+    return String(b.fields.Modified||"").localeCompare(String(a.fields.Modified||""));
+  });
+}
+async function limparDuplicados(){
+  msg("Procurando duplicados...");
+  try{
+    const lista=await carregarTodosItens();
+    const grupos={};
+    lista.forEach(it=>{
+      const n=norm(it.fields.Nome||it.fields.Title||"");
+      if(!n)return;
+      (grupos[n]=grupos[n]||[]).push(it);
+    });
+    const chaves=Object.keys(grupos).filter(k=>grupos[k].length>1);
+    if(!chaves.length){msg("Nenhum duplicado encontrado.","ok");diag("");return}
+
+    const plano=[];const texto=[];
+    chaves.forEach(k=>{
+      const g=ordenarPorCompletude(grupos[k]);
+      plano.push({manter:g[0],excluir:g.slice(1)});
+      texto.push("MANTER: "+esc(g[0].fields.Nome)+" — id "+g[0].id+" — "+(g[0].fields.Status||"?"));
+      g.slice(1).forEach(x=>texto.push("   EXCLUIR: id "+x.id+" — "+(x.fields.Status||"?")));
+    });
+
+    diag("DUPLICADOS ENCONTRADOS\n\n"+texto.join("\n"));
+
+    if(!confirm("Excluir os registros marcados como EXCLUIR?\n\n"+texto.join("\n"))){
+      msg("Nada foi apagado.","ok");return;
+    }
+
+    const token=await pegarToken();
+    let apagados=0;
+    for(const p of plano){
+      gravarMapa(p.manter.fields.Nome||p.manter.fields.Title,p.manter.id);
+      for(const x of p.excluir){
+        const res=await fetch(`${URL_ITENS}/${x.id}`,{method:"DELETE",headers:{Authorization:"Bearer "+token}});
+        if(res.ok){apagados++;removerDoMapa(x.id)}
+      }
+    }
+    msg(apagados+" registro(s) duplicado(s) removido(s).","ok");
+    await carregarLista();
+  }catch(e){msg("Falha ao limpar: "+(e.message||e),"err")}
 }
 
 async function excluir(){
@@ -580,7 +711,10 @@ async function excluir(){
     const token=await pegarToken();
     const res=await fetch(`${URL_ITENS}/${itemAtualId}`,{method:"DELETE",headers:{Authorization:"Bearer "+token}});
     if(!res.ok){msg("Erro "+res.status+" ao excluir.","err");return}
-    msg("Personagem excluído.","ok");limparFormulario();await carregarLista();
+    removerDoMapa(itemAtualId);
+    limparFormulario();
+    await carregarLista();
+    msg("Personagem excluído.","ok");
   }catch(e){msg("Falha ao excluir: "+(e.message||e),"err")}
 }
 
@@ -589,6 +723,7 @@ $("logoutBtn").onclick=()=>msalApp.logoutRedirect();
 $("novoBtn").onclick=()=>{limparFormulario();msg("")};
 $("recarregarBtn").onclick=carregarLista;
 $("diagBtn").onclick=verCampos;
+$("dupBtn").onclick=limparDuplicados;
 $("busca").oninput=renderLista;
 $("salvarBtn").onclick=salvar;
 $("excluirBtn").onclick=excluir;
@@ -596,6 +731,13 @@ $("limparBtn").onclick=()=>{limparFormulario();msg("")};
 $("importarBtn").onclick=importarFicha;
 $("fecharImportBtn").onclick=()=>{$("fichaJson").closest(".import-box").hidden=true};
 $("FotoURL").oninput=()=>atualizarFace($("FotoURL").value);
+
+$("novoDepoisBtn").onclick=()=>{limparFormulario();msg("")};
+$("editarSalvoBtn").onclick=()=>{
+  const it=todosItens.find(x=>String(x.id)===String(ultimoSalvoId));
+  if(it){selecionar(it)}
+  else{abrirFormulario();msg("Não encontrei o registro na lista. Clique em Recarregar.","err")}
+};
 
 $("addTagBtn").onclick=()=>{
   const v=($("novaTag").value||"").trim();if(!v)return;
